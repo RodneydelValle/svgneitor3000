@@ -13,7 +13,7 @@ const PLANTILLAS = {};
 let WEBP = true;
 
 let C, PLANTILLA, IMGS = {}, BARRA, BRILLO;
-let ultimo = null, urlVista = null, espera = null, trabajando = false, otraVez = false;
+let ultimo = null, espera = null, trabajando = false, otraVez = false;
 
 function cargarImagen(src) {
   return new Promise((ok, mal) => {
@@ -41,7 +41,7 @@ async function iniciar() {
     estado("No se pudieron cargar los archivos de la página: " + e.message, true);
     return;
   }
-  document.querySelectorAll("input, select").forEach((el) => el.addEventListener("input", programar));
+  document.querySelectorAll(".tarjetas input, .tarjetas select").forEach((el) => el.addEventListener("input", programar));
   $("monto").addEventListener("blur", () => { $("monto").value = conPuntos($("monto").value); programar(); });
   $("brActivo").addEventListener("change", () => ($("brilloOpc").style.opacity = $("brActivo").checked ? 1 : 0.4));
   $("bDescargar").addEventListener("click", descargar);
@@ -58,6 +58,7 @@ async function iniciar() {
   }
   $("cargando").hidden = true;
   $("app").hidden = false;
+  iniciarEditor();
   programar();
 }
 
@@ -279,10 +280,10 @@ function armar(base) {
     css = b.css;
   }
   const titulo = xml(C.titulo.split(C.monto_original).join(monto));
-  const svg = base.replace("<!--SVGN:POZO-->", () => pozo)
+  const svg = aplicarObjetos(base.replace("<!--SVGN:POZO-->", () => pozo)
     .replace("<!--SVGN:FECHA-->", () => (datos ? dibujarBarra(datos) : ""))
-    .replace("/*SVGN:CSS*/", () => css)
-    .split("__SVGN_TITULO__").join(titulo);
+    .replace("/*SVGN:CSS*/", () => css + cssObjetos())
+    .split("__SVGN_TITULO__").join(titulo));
   const cifras = monto.replace(/\D/g, "");
   return { svg, monto, nombre: cifras ? NOMBRE_BASE.replace("6600", cifras) : NOMBRE_BASE + "_editado" };
 }
@@ -301,9 +302,7 @@ async function actualizar() {
     const base = await plantillaPara($("peso").value);
     ultimo = armar(base);
     const blob = new Blob([ultimo.svg], { type: "image/svg+xml" });
-    if (urlVista) URL.revokeObjectURL(urlVista);
-    urlVista = URL.createObjectURL(blob);
-    $("vista").src = urlVista;
+    mostrarVista(ultimo.svg);
     if (!$("nombre").dataset.tocado) $("nombre").value = ultimo.nombre;
     $("bDescargar").disabled = false;
     const mb = blob.size / 1024 / 1024;

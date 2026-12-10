@@ -12,8 +12,10 @@
   body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--fondo); color: var(--texto); }
   header { max-width: 1280px; margin: 0 auto; padding: 18px 28px 0; text-align: center; }
   header h1 { margin: 0; line-height: 0; }
-  header h1 img { width: 100%; max-height: 300px; object-fit: cover; height: auto; border-radius: 14px;
-    border: 2px solid #22406f; box-shadow: 0 8px 30px rgba(0, 0, 0, .45); }
+  header h1 { max-width: 780px; margin: 0 auto; position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden;
+    border: 2px solid #22406f; box-shadow: 0 8px 30px rgba(0, 0, 0, .45); background: #050a14 url(img/banner_final.webp) center / cover; }
+  header h1 object { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+  header h1 .tapa { position: absolute; inset: 0; cursor: pointer; }
   header span { display: block; margin-top: 12px; opacity: .8; font-size: 15px; }
   main { max-width: 1280px; margin: 0 auto; padding: 22px 28px 40px; }
   .vista { background: #050d1c; border: 1px solid #22406f; border-radius: 12px; padding: 10px; }
@@ -41,20 +43,247 @@
   .sec { background: transparent; color: var(--texto); border: 1px solid #2f5590; font-size: 13px; padding: 7px 12px; font-weight: 600; }
   #cargando { padding: 60px; text-align: center; font-size: 18px; opacity: .8; }
   #brilloOpc { transition: opacity .2s; }
+  .vista { position: relative; }
+  #vista { aspect-ratio: 1800 / 438; }
+  #vista { cursor: pointer; touch-action: none; }
+  #marco { position: absolute; border: 2px dashed var(--amarillo); border-radius: 4px; cursor: move; touch-action: none; box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
+  #marco.tenue { border-color: rgba(255, 230, 0, .45); }
+  .asa { position: absolute; width: 12px; height: 12px; background: #fff; border: 2px solid #0b2b55; border-radius: 2px; }
+  .asa.nw { left: -7px; top: -7px; cursor: nwse-resize; } .asa.se { right: -7px; bottom: -7px; cursor: nwse-resize; }
+  .asa.ne { right: -7px; top: -7px; cursor: nesw-resize; } .asa.sw { left: -7px; bottom: -7px; cursor: nesw-resize; }
+  #anclaje { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid #ff4d6d; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle, #ff4d6d 2px, transparent 3px); }
+  .mano { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 13.5px; margin-top: 8px; padding: 8px 10px;
+    background: #0c1d3a; border: 1px solid #22406f; border-radius: 8px; }
+  .mano label { display: inline-flex; gap: 6px; align-items: center; margin: 0; opacity: 1; font-size: 13.5px; cursor: pointer; }
+  #bMarcar { background: var(--amarillo); color: var(--azul); border: 0; }
+  body.arrastrando, body.arrastrando * { user-select: none !important; cursor: grabbing !important; }
+  #bMarcar.pendiente { background: #ff4d6d; color: #fff; animation: latir 1s ease-in-out infinite; }
+  @keyframes latir { 50% { box-shadow: 0 0 0 5px rgba(255, 77, 109, .35); } }
+  .fila-chips { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-top: 14px; }
+  .chip.nuevo { border-style: dashed; }
+  .elegir { display: flex; gap: 14px; align-items: center; margin-top: 10px; padding: 12px; background: #0c1d3a; border: 2px dashed var(--amarillo); border-radius: 10px; }
+  .elegir[hidden] { display: none; }
+  .elegir img { max-width: 160px; max-height: 90px; background: repeating-conic-gradient(#2a3b5c 0 25%, #1a2a48 0 50%) 0 0 / 14px 14px; border-radius: 6px; }
+  .sec.fuerte { background: var(--amarillo); color: var(--azul); border-color: var(--amarillo); }
+  .anim { margin-top: 18px; }
+  .anim h2 { justify-content: space-between; flex-wrap: wrap; }
+  .transporte { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+  .transporte button { padding: 6px 12px; font-size: 15px; min-width: 42px; }
+  .transporte .reloj { font-variant-numeric: tabular-nums; font-size: 17px; font-weight: 700; color: var(--amarillo); min-width: 70px; }
+  .total { margin-left: auto; opacity: .85; }
+  .total b { color: #7dff9a; }
+  .linea { position: relative; margin-top: 10px; user-select: none; touch-action: none; }
+  .regla-fila, .carril { display: grid; grid-template-columns: 170px 1fr; }
+  .regla-fila .pista { height: 22px; border-bottom: 1px solid #2f5590; cursor: ew-resize; }
+  .marca { position: absolute; bottom: 0; height: 5px; border-left: 1px solid #4a6fa8; font-size: 11px; opacity: .8; }
+  .marca.m1 { height: 10px; border-left-color: #8fb0e6; padding-left: 3px; line-height: 0; }
+  .pista { position: relative; }
+  .carril { border-bottom: 1px solid #1b335c; cursor: pointer; }
+  .carril .pista { height: 26px; cursor: ew-resize; }
+  .carril.sel { background: #16305a; }
+  .carril.sel .pista { height: 78px; }
+  .eti { font-size: 13px; padding: 5px 8px; display: flex; flex-wrap: wrap; gap: 3px 6px; align-items: center; }
+  .eti em { font-style: normal; font-size: 10.5px; background: #2a4f8a; border-radius: 6px; padding: 1px 5px; }
+  .tramo { position: absolute; top: 9px; height: 8px; background: #3d6fbf; border-radius: 4px; opacity: .65; }
+  .carril.sel .tramo { top: auto; bottom: 3px; height: 5px; }
+  .punto { position: absolute; top: 10px; width: 6px; height: 6px; margin-left: -3px; background: #cfe0ff; border-radius: 50%; }
+  .rombo { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; background: var(--amarillo);
+    transform: rotate(45deg); border: 1px solid #5a4b00; cursor: grab; z-index: 2; }
+  .rombo.act { background: #ff4d6d; border-color: #fff; }
+  .curva { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .curva polyline, .curva line { fill: none; vector-effect: non-scaling-stroke; }
+  .curva .cesc { stroke: var(--amarillo); stroke-width: 2; }
+  .curva .cop { stroke: #9fd0ff; stroke-width: 1.5; stroke-dasharray: 4 3; opacity: .8; }
+  .curva .uno { stroke: #fff; stroke-width: 1; opacity: .15; }
+  .cabezal-zona { position: absolute; top: 0; bottom: 0; left: 170px; right: 0; pointer-events: none; }
+  #cabezal { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #ff4d6d; z-index: 3; }
+  #cabezal::before { content: ""; position: absolute; top: 0; left: -5px; border: 6px solid transparent; border-top-color: #ff4d6d; }
+  .leyenda { font-size: 12px; opacity: .75; margin-top: 6px; }
+  .leyenda span { display: inline-block; width: 18px; border-top: 2px solid var(--amarillo); vertical-align: middle; margin: 0 4px 0 10px; }
+  .leyenda span.op { border-top: 2px dashed #9fd0ff; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { background: #081a35; color: var(--texto); border: 1px solid #2f5590; font-size: 13px; padding: 6px 12px; font-weight: 600; }
+  .chip.act { background: var(--amarillo); color: var(--azul); border-color: var(--amarillo); }
+  #panelObjeto { margin-top: 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; border-radius: 10px; }
+  #panelObjeto.soltar { outline: 2px dashed var(--amarillo); outline-offset: 4px; }
+  .caja { background: #0c1d3a; border: 1px solid #22406f; border-radius: 10px; padding: 12px 14px; }
+  .caja h3 { margin: 0 0 6px; font-size: 14px; color: var(--amarillo); }
+  .cab-obj { grid-column: 1 / -1; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .cab-obj b { font-size: 18px; }
+  .cab-obj span { opacity: .8; font-size: 13.5px; }
+  .archivo { display: inline-block; }
+  .archivo input { display: none; }
+  .archivo span { display: inline-block; background: var(--amarillo); color: var(--azul); border-radius: 8px; padding: 8px 14px; font-weight: 700; cursor: pointer; font-size: 14px; }
+  #imgNombre { font-size: 12.5px; opacity: .8; margin-top: 6px; word-break: break-all; }
+  input[type=range] { width: 100%; accent-color: var(--amarillo); }
+  .tabla-caja { grid-column: 1 / -1; }
+  .tabla-scroll { max-height: 260px; overflow: auto; border: 1px solid #22406f; border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { position: sticky; top: 0; background: #16305a; font-weight: 600; text-align: left; padding: 6px; z-index: 1; }
+  td { padding: 3px 4px; border-top: 1px solid #1b335c; }
+  td:first-child { text-align: center; opacity: .7; cursor: pointer; width: 34px; }
+  tr.act td { background: #2a2238; }
+  td input[type=number], td select { padding: 4px 6px; font-size: 13px; }
+  .botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .sec:disabled { opacity: .4; cursor: default; }
+  .capas { list-style: none; margin: 0; padding: 0; border: 1px solid #22406f; border-radius: 8px; overflow: hidden; }
+  .capa { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-top: 1px solid #1b335c; font-size: 13.5px; cursor: pointer; background: #0c1d3a; }
+  .capa:first-child { border-top: 0; }
+  .capa[draggable=true] { cursor: grab; }
+  .capa .z { min-width: 22px; text-align: center; font-size: 11.5px; font-weight: 700; background: #2a4f8a; border-radius: 5px; padding: 1px 4px; }
+  .capa .n { flex: 1; }
+  .capa button { background: transparent; border: 1px solid #2f5590; color: var(--texto); border-radius: 6px; padding: 1px 7px; font-size: 11px; }
+  .capa button:hover { background: #2a4f8a; }
+  .capa.plantilla .n { opacity: .6; font-style: italic; }
+  .capa.nueva .n::after { content: " (nuevo)"; font-size: 11px; color: var(--amarillo); }
+  .capa.act { background: #3a3200; box-shadow: inset 3px 0 0 var(--amarillo); }
+  .capa.sobre { box-shadow: inset 0 2px 0 var(--amarillo); }
+  .candado { font-size: 12px; opacity: .7; }
+  .archivo[hidden], .caja[hidden] { display: none; }
+  .seq { position: absolute; top: 4px; height: 5px; border-radius: 3px; pointer-events: none;
+    background: repeating-linear-gradient(90deg, #ff9a3c 0 4px, #ffd27a 4px 6px); }
+  .carril.sel .seq { top: 3px; }
+  .seq.queda { background: #ff9a3c; opacity: .4; }
   #pesoFinal { color: #7dff9a; }
   #pesoFinal.grande { color: #ff8a8a; }
 </style>
 </head>
 <body>
 <header>
-  <h1><picture><source srcset="img/banner.webp" type="image/webp"><img src="img/banner.jpg" width="1983" height="793" alt="SVGneitor 3000"></picture></h1>
+  <h1><object id="heroSvg" type="image/svg+xml" data="img/banner_animado.svg" aria-label="SVGneitor 3000"></object>
+    <span class="tapa" id="heroTapa" title="Pasa el mouse o haz clic para repetir la animación"></span></h1>
   <span>Banner Kino: cambia el monto y los datos del sorteo y descarga el SVG animado.</span>
 </header>
 <main>
   <div id="cargando">Cargando las letras del monto…</div>
   <div id="app" hidden>
-    <div class="vista"><img id="vista" alt="Vista previa del banner"></div>
+    <div class="vista"><div id="vista" role="img" aria-label="Vista previa del banner"></div><div id="marco" hidden><i class="asa nw"></i><i class="asa ne"></i><i class="asa sw"></i><i class="asa se"></i></div><div id="anclaje" hidden></div></div>
     <div id="estado" class="estado"></div>
+
+    <section class="anim">
+      <h2><span style="display:flex;gap:8px;align-items:center"><i>★</i> Objetos y animación</span>
+        <span class="chk" style="margin:0;font-weight:400;font-size:13px"><input type="checkbox" id="verMarco" checked> Marcar el objeto en la vista</span></h2>
+      <div class="transporte">
+        <button class="sec" id="bInicio" type="button" title="Volver al inicio">⏮</button>
+        <button class="sec" id="bPlay" type="button" title="Reproducir / pausar (barra espaciadora)">⏸</button>
+        <span class="reloj" id="tiempo">0,00 s</span>
+        <button class="sec" id="bMarcar" type="button" title="Guarda la posición, escala y opacidad que tiene el objeto en este momento">◆ Marcar fotograma</button>
+        <button class="sec" id="bBorrar" type="button" disabled title="Borra el fotograma elegido (tecla Supr)">✕ Borrar fotograma</button>
+        <span class="total">Duración total de la animación: <b id="cicloTotal">…</b> (se repite en bucle)</span>
+      </div>
+      <div class="mano">
+        <b>Al arrastrar el objeto en la vista</b> (centro = mover · esquinas = escalar · Shift = en línea recta):
+        <label><input type="radio" name="modoMano" value="clave" checked> ◆ prepara un fotograma en el tiempo actual (se guarda con «Marcar fotograma»)</label>
+        <label><input type="radio" name="modoMano" value="todo"> mueve el objeto en toda la animación</label>
+      </div>
+      <div class="linea" id="linea">
+        <div class="regla-fila"><div class="eti" style="opacity:.6">Tiempo (s)</div><div class="pista" id="regla"></div></div>
+        <div id="carriles"></div>
+        <div class="cabezal-zona"><div id="cabezal"></div></div>
+      </div>
+      <div class="leyenda">Objeto elegido: <span></span>escala <span class="op"></span>opacidad · ◆ fotogramas (arrástralos para cambiar su tiempo; Alt = sin imán) · la barra azul es cuando se ve. Haz clic en la regla o en una pista para ir a ese momento.</div>
+
+      <div class="fila-chips">
+        <div class="chips" id="objChips"></div>
+        <label class="archivo"><input type="file" id="fNueva" multiple accept="image/png,image/webp,image/jpeg,image/gif"><span title="Una imagen, o varias a la vez para una secuencia de cuadros (por ejemplo una explosión)">🖼️ Imagen nueva</span></label>
+      </div>
+      <div id="elegirNueva" class="elegir" hidden>
+        <img id="nuevaMini" alt="">
+        <div>
+          <b id="nuevaNombre"></b>
+          <div class="nota" style="margin-top:4px">¿Cómo quieres usarla?</div>
+          <div class="botones">
+            <button class="sec fuerte" id="bComoElemento" type="button">＋ Agregar como elemento nuevo</button>
+            <button class="sec" id="bComoFondo" type="button">🏞️ Usar como fondo</button>
+            <button class="sec" id="bNuevaCancelar" type="button">Cancelar</button>
+          </div>
+        </div>
+      </div>
+      <div id="panelObjeto">
+        <div class="cab-obj"><b id="objNombre"></b><span id="objInfo"></span></div>
+
+        <div class="caja" id="zonaImagen">
+          <h3>Imagen</h3>
+          <label class="archivo" id="lblImagen"><input type="file" id="fImagen" accept="image/png,image/webp,image/jpeg,image/gif"><span>📂 Cargar imagen nueva</span></label>
+          <button class="sec" id="bImgOriginal" type="button">Volver a la original</button>
+          <button class="sec" id="bQuitarElem" type="button" hidden>🗑 Quitar este elemento</button>
+          <div id="imgNombre"></div>
+          <div class="nota" id="notaImagen"></div>
+        </div>
+
+        <div class="caja">
+          <h3>Tamaño y posición</h3>
+          <label for="escala">Escala</label>
+          <div style="display:grid;grid-template-columns:1fr 80px;gap:10px;align-items:center">
+            <input type="range" id="escala" min="0.3" max="2.5" step="0.01" value="1"><input type="number" id="escalaN" min="0.1" max="4" step="0.05" value="1">
+          </div>
+          <div class="fila">
+            <div><label for="movX">Mover X (px)</label><input type="number" id="movX" value="0" step="2"></div>
+            <div><label for="movY">Mover Y (px)</label><input type="number" id="movY" value="0" step="2"></div>
+          </div>
+          <div class="botones"><button class="sec" id="bCentrar" type="button">Tamaño y posición originales</button></div>
+        </div>
+
+        <div class="caja">
+          <h3>Animación automática</h3>
+          <label for="pTipo">Tipo</label><select id="pTipo"></select>
+          <div class="fila">
+            <div><label for="pEmp">Empieza a los (s)</label><input type="number" id="pEmp" value="2.4" step="0.1" min="0"></div>
+            <div><label for="pDur">Duración entrada (s)</label><input type="number" id="pDur" value="0.6" step="0.05" min="0.1"></div>
+          </div>
+          <div class="fila">
+            <div><label for="pReb">Fuerza del rebote</label><input type="number" id="pReb" value="0.12" step="0.02" min="0" max="0.6"></div>
+            <div><label for="pTam">Latido (× tamaño)</label><input type="number" id="pTam" value="1.06" step="0.01" min="1" max="1.5"></div>
+            <div><label for="pCada">Latido cada (s)</label><input type="number" id="pCada" value="2" step="0.1" min="0.3"></div>
+          </div>
+          <div class="chk" style="margin-top:10px"><input type="checkbox" id="pSalida" checked> <span>Desaparece al final del ciclo (como el resto)</span></div>
+          <button class="pri" id="bAplicar" type="button" style="padding:9px;font-size:15px">✨ Aplicar animación</button>
+        </div>
+
+        <div class="caja" id="cajaSeq" hidden>
+          <h3>Secuencia de cuadros</h3>
+          <div id="seqInfo" style="font-size:13px;opacity:.85"></div>
+          <div class="fila">
+            <div><label for="seqFps">Cuadros por segundo</label><input type="number" id="seqFps" min="1" max="60" step="1" value="24"></div>
+            <div><label for="seqIni">Empieza a los (s)</label><input type="number" id="seqIni" min="0" step="0.1" value="1"></div>
+          </div>
+          <div class="fila">
+            <div><label for="seqModo">Se ve</label><select id="seqModo"><option value="una">Una vez por ciclo</option><option value="bucle">En bucle (todo el ciclo)</option></select></div>
+            <div><label for="seqFin">Al terminar</label><select id="seqFin"><option value="oculta">Desaparece</option><option value="queda">Queda el último cuadro</option></select></div>
+          </div>
+          <label for="seqPaso">Cuadros que se usan</label>
+          <select id="seqPaso"><option value="1">Todos</option><option value="2">1 de cada 2 (pesa la mitad)</option><option value="3">1 de cada 3 (pesa un tercio)</option></select>
+          <div class="nota">Pesa: <b id="seqPeso">…</b> (según el «Peso del archivo»). Achicar el elemento también lo aliviana.</div>
+        </div>
+
+        <div class="caja" id="cajaCapas">
+          <h3>Capas · la de arriba se ve por delante</h3>
+          <ol class="capas" id="listaCapas"></ol>
+          <div class="botones">
+            <button class="sec" id="bAlFrente" type="button">⤒ Al frente</button>
+            <button class="sec" id="bSubir" type="button">▲ Subir</button>
+            <button class="sec" id="bBajar" type="button">▼ Bajar</button>
+            <button class="sec" id="bAlFondo" type="button">⤓ Atrás de todo</button>
+          </div>
+          <div class="nota">Arrastra las filas o usa las flechas. En gris, partes fijas de la plantilla: no se editan, pero sí cambian de orden.</div>
+        </div>
+
+        <div class="caja tabla-caja">
+          <h3>Fotogramas · <span id="modoAnim" style="color:var(--texto);font-weight:400"></span></h3>
+          <div class="tabla-scroll"><table>
+            <thead><tr><th>#</th><th>Tiempo (s)</th><th>Escala</th><th>Opacidad (0-1)</th><th>X</th><th>Y</th><th>Curva hasta el siguiente</th></tr></thead>
+            <tbody id="tablaClaves"></tbody>
+          </table></div>
+          <div class="botones">
+            <button class="sec" id="bMasClave" type="button">◆ Marcar fotograma en el cabezal</button>
+            <button class="sec" id="bMenosClave" type="button">✕ Quitar fotograma elegido</button>
+            <button class="sec" id="bAnimOriginal" type="button">Volver a la animación original</button>
+          </div>
+          <div class="nota">Cada fila es un momento clave: el objeto pasa suavemente de una fila a la siguiente. Escala 1 = tamaño normal; opacidad 0 = invisible.</div>
+        </div>
+      </div>
+    </section>
 
     <div class="tarjetas">
       <section>
@@ -128,6 +357,33 @@
     </div>
   </div>
 </main>
+<script>
+  // tu banner animado (SVG): se ve una vez y queda en el título; se repite al pasar el mouse o con un clic
+  (() => {
+    const obj = document.getElementById("heroSvg"), FIN = 9.97;
+    let svg = null;
+    const vigilar = () => {
+      if (!svg) return;
+      if (svg.getCurrentTime() >= FIN) { svg.pauseAnimations(); svg.setCurrentTime(FIN); return; }
+      requestAnimationFrame(vigilar);
+    };
+    obj.addEventListener("load", () => {
+      svg = obj.contentDocument && obj.contentDocument.documentElement;
+      if (!svg || !svg.pauseAnimations) return;
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) { svg.pauseAnimations(); svg.setCurrentTime(FIN); return; }
+      requestAnimationFrame(vigilar);
+    });
+    const otraVez = () => {
+      if (!svg || !svg.animationsPaused()) return;
+      svg.setCurrentTime(0);
+      svg.unpauseAnimations();
+      requestAnimationFrame(vigilar);
+    };
+    document.getElementById("heroTapa").addEventListener("mouseenter", otraVez);
+    document.getElementById("heroTapa").addEventListener("click", otraVez);
+  })();
+</script>
 <script src="app.js"></script>
+<script src="editor.js"></script>
 </body>
 </html>
