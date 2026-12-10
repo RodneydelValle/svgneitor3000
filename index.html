@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SVGneitor 3000</title>
+<meta name="robots" content="noindex">
+<style>
+  :root { --azul: #0b2b55; --azul2: #123d78; --amarillo: #ffe600; --rojo: #d60015; --fondo: #0a1830; --texto: #eef3ff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--fondo); color: var(--texto); }
+  header { padding: 18px 28px; background: linear-gradient(90deg, var(--azul), var(--azul2)); border-bottom: 3px solid var(--amarillo);
+    display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 26px; letter-spacing: .5px; }
+  header h1 b { color: var(--amarillo); }
+  header span { opacity: .8; font-size: 14px; }
+  main { max-width: 1280px; margin: 0 auto; padding: 22px 28px 40px; }
+  .vista { background: #050d1c; border: 1px solid #22406f; border-radius: 12px; padding: 10px; }
+  .vista img { width: 100%; display: block; aspect-ratio: 1800 / 438; }
+  .estado { margin: 8px 2px 0; font-size: 14px; opacity: .85; min-height: 20px; }
+  .estado.error { color: #ff8a8a; opacity: 1; }
+  .tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; margin-top: 20px; }
+  section { background: #102445; border: 1px solid #22406f; border-radius: 12px; padding: 16px 18px; }
+  section h2 { margin: 0 0 12px; font-size: 17px; display: flex; gap: 8px; align-items: center; }
+  section h2 i { font-style: normal; width: 26px; height: 26px; border-radius: 50%; background: var(--amarillo); color: var(--azul);
+    display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; }
+  label { display: block; font-size: 13px; opacity: .8; margin: 10px 0 4px; }
+  input[type=text], input[type=number], select { width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid #2f5590;
+    background: #081a35; color: var(--texto); font-size: 15px; }
+  input#monto { font-size: 26px; font-weight: 800; color: var(--amarillo); letter-spacing: 1px; }
+  input[type=color] { width: 100%; height: 38px; border: 1px solid #2f5590; border-radius: 8px; background: #081a35; padding: 3px; }
+  .fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 0 12px; }
+  .chk { display: flex; gap: 8px; align-items: center; font-size: 14px; margin-top: 4px; }
+  .nota { font-size: 12.5px; opacity: .7; margin-top: 10px; line-height: 1.4; }
+  details { margin-top: 12px; font-size: 14px; }
+  summary { cursor: pointer; opacity: .85; }
+  button { border: 0; border-radius: 10px; padding: 12px 18px; font-size: 16px; font-weight: 700; cursor: pointer; }
+  .pri { background: var(--amarillo); color: var(--azul); width: 100%; margin-top: 14px; }
+  .pri:disabled { opacity: .5; cursor: default; }
+  .sec { background: transparent; color: var(--texto); border: 1px solid #2f5590; font-size: 13px; padding: 7px 12px; font-weight: 600; }
+  #cargando { padding: 60px; text-align: center; font-size: 18px; opacity: .8; }
+  #brilloOpc { transition: opacity .2s; }
+</style>
+</head>
+<body>
+<header>
+  <h1>SVG<b>neitor</b> 3000</h1>
+  <span>Banner Kino: cambia el monto y los datos del sorteo y descarga el SVG animado.</span>
+</header>
+<main>
+  <div id="cargando">Cargando las letras del monto…</div>
+  <div id="app" hidden>
+    <div class="vista"><img id="vista" alt="Vista previa del banner"></div>
+    <div id="estado" class="estado"></div>
+
+    <div class="tarjetas">
+      <section>
+        <h2><i>1</i> Monto del pozo</h2>
+        <label for="monto">Monto (en millones)</label>
+        <input type="text" id="monto" value="$6.600" inputmode="numeric" autocomplete="off">
+        <div class="nota">Escribe solo los números; el «$» y los puntos de miles se ponen solos. Mismo estilo que MONTO.psd.</div>
+        <details>
+          <summary>Ajustes de tamaño</summary>
+          <div class="fila">
+            <div><label for="ajAlto">Alto (× el original)</label><input type="number" id="ajAlto" value="1" step="0.05" min="0.5" max="1.5"></div>
+            <div><label for="ajAncho">Ancho máximo (×)</label><input type="number" id="ajAncho" value="1.35" step="0.05" min="0.8" max="2"></div>
+          </div>
+          <div class="nota">Si el monto es muy largo se achica para no pasar del ancho máximo.</div>
+        </details>
+      </section>
+
+      <section>
+        <h2><i>2</i> Datos del sorteo</h2>
+        <label for="datos">Texto de la barra roja</label>
+        <input type="text" id="datos" value="11 de Diciembre 2026 - Sorteo N° 3317" autocomplete="off">
+        <div class="nota">Misma letra y barra que datos_sorteo.psd. Si el texto es largo, se achica solo.</div>
+        <div style="margin-top:12px"><button class="sec" id="bOriginal" type="button">Volver a los datos originales</button></div>
+      </section>
+
+      <section>
+        <h2><i>3</i> Brillo sobre el monto</h2>
+        <div class="chk"><input type="checkbox" id="brActivo" checked> <span>Pasar un brillo sobre las letras</span></div>
+        <div id="brilloOpc">
+          <div class="fila">
+            <div><label for="brColor">Color</label><input type="color" id="brColor" value="#ffffff"></div>
+            <div><label for="brInt">Intensidad</label><input type="number" id="brInt" value="1" step="0.05" min="0.05" max="1"></div>
+          </div>
+          <div class="fila">
+            <div><label for="brInicio">Empieza a los (s)</label><input type="number" id="brInicio" value="1.2" step="0.1" min="0"></div>
+            <div><label for="brDur">Dura (s)</label><input type="number" id="brDur" value="0.9" step="0.1" min="0.1"></div>
+          </div>
+          <div class="fila">
+            <div><label for="brPasadas">Pasadas</label><input type="number" id="brPasadas" value="2" min="1" max="6"></div>
+            <div><label for="brCada">Cada (s)</label><input type="number" id="brCada" value="3.5" step="0.1" min="0.2"></div>
+          </div>
+          <details>
+            <summary>Más opciones</summary>
+            <div class="fila">
+              <div><label for="brModo">Modo de fusión</label><select id="brModo">
+                <option value="anadir" selected>Añadir</option><option value="trama">Trama</option>
+                <option value="superponer">Superponer</option><option value="luz_suave">Luz suave</option>
+                <option value="luz_fuerte">Luz fuerte</option><option value="sobreexponer">Sobreexponer color</option>
+                <option value="normal">Normal</option></select></div>
+              <div><label for="brAlto">Tamaño (× monto)</label><input type="number" id="brAlto" value="1.3" step="0.1" min="0.3" max="3"></div>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section>
+        <h2><i>4</i> Descargar</h2>
+        <label for="nombre">Nombre del archivo</label>
+        <input type="text" id="nombre" autocomplete="off">
+        <button class="pri" id="bDescargar" type="button" disabled>⬇️ Descargar banner</button>
+        <div class="nota">Todo se arma en tu navegador: no se sube nada a ningún servidor. El SVG queda en tu carpeta de Descargas.</div>
+      </section>
+    </div>
+  </div>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
