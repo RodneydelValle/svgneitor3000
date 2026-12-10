@@ -7,6 +7,11 @@ const MODOS = { anadir: "plus-lighter", trama: "screen", superponer: "overlay", 
   luz_fuerte: "hard-light", sobreexponer: "color-dodge", normal: "normal" };
 const NOMBRE_BASE = "Kino_Navidad_6600_Auto_Rapido_Limpio_BrilloPozo_1800x438";
 
+// peso del archivo: resolución (píxeles por unidad del SVG; el banner se ve a ~0,66 px por unidad) y calidad WebP
+const PESOS = { original: null, alta: { f: 2, q: 0.9 }, media: { f: 1.5, q: 0.82 }, liviana: { f: 1.2, q: 0.75 } };
+const PLANTILLAS = {};
+let WEBP = true;
+
 let C, PLANTILLA, IMGS = {}, BARRA, BRILLO;
 let ultimo = null, urlVista = null, espera = null, trabajando = false, otraVez = false;
 
@@ -45,6 +50,12 @@ async function iniciar() {
     $("datos").value = "11 de Diciembre 2026 - Sorteo N° 3317";
     programar();
   });
+  WEBP = lienzo(2, 2).toDataURL("image/webp").startsWith("data:image/webp");
+  if (!WEBP) {
+    $("peso").value = "original";
+    $("peso").disabled = true;
+    $("notaPeso").textContent = "Este navegador no sabe comprimir en WebP: se usa el peso original. Para un archivo liviano abre la página en Chrome o Edge.";
+  }
   $("cargando").hidden = true;
   $("app").hidden = false;
   programar();
@@ -137,7 +148,8 @@ function encajar(c, caja, ajusteAlto, anchoMax) {
   const ancho = c.width * esc, alto = c.height * esc;
   const nx = gx + gw / 2 - ((bn[0] + bn[2]) / 2) * esc;
   const ny = gy + gh / 2 - ((bn[1] + bn[3]) / 2) * esc;
-  const px = Math.min(c.width, Math.max(1, Math.round((ancho * 2 * 1186) / vbw)));
+  const P = nivel();
+  const px = Math.min(c.width, Math.max(1, Math.round(P ? ancho * P.f : (ancho * 2 * 1186) / vbw)));
   const red = px < c.width ? reducir(c, px) : c;
   return { nx, ny, ancho, alto, red };
 }
@@ -216,19 +228,50 @@ function dibujarBarra(texto) {
   k.textBaseline = "alphabetic";
   k.fillText(texto, B.centro_x, B.base_y);
   const [x, y, w, h] = C.barra_svg;
-  const px = Math.min(c.width, Math.round((w * 2 * 1186) / C.viewbox[0]));
+  const P = nivel();
+  const px = Math.min(c.width, Math.round(P ? w * P.f : (w * 2 * 1186) / C.viewbox[0]));
   const red = px < c.width ? reducir(c, px) : c;
-  return `<image x="${x}" y="${y}" width="${w}" height="${h}" href="${aDatos(red, 0.9)}" preserveAspectRatio="xMidYMid meet" />`;
+  return `<image x="${x}" y="${y}" width="${w}" height="${h}" href="${aDatos(red, P ? P.q : 0.9)}" preserveAspectRatio="xMidYMid meet" />`;
+}
+
+// ---------------------------------------------------------------- peso: recomprimir las imágenes del banner
+function nivel() {
+  return PESOS[$("peso").value] || null;
+}
+
+async function plantillaPara(clave) {
+  const P = PESOS[clave];
+  if (!P) return PLANTILLA;
+  if (PLANTILLAS[clave]) return PLANTILLAS[clave];
+  const rx = /<image\b[^>]*>/g;
+  const partes = [];
+  let ult = 0, m;
+  while ((m = rx.exec(PLANTILLA))) {
+    const tag = m[0];
+    const h = tag.match(/href="(data:image\/[^"]+)"/);
+    const w = parseFloat((tag.match(/\swidth="([\d.]+)"/) || [])[1]);
+    partes.push(PLANTILLA.slice(ult, m.index));
+    ult = m.index + tag.length;
+    if (!h || !w) { partes.push(tag); continue; }
+    const im = await cargarImagen(h[1]);
+    const c = lienzo(im.naturalWidth, im.naturalHeight);
+    c.getContext("2d").drawImage(im, 0, 0);
+    const px = Math.min(c.width, Math.round(w * P.f));
+    const nuevo = aDatos(px < c.width ? reducir(c, px) : c, P.q);
+    partes.push(nuevo.length < h[1].length ? tag.replace(h[1], () => nuevo) : tag);
+  }
+  partes.push(PLANTILLA.slice(ult));
+  return (PLANTILLAS[clave] = partes.join(""));
 }
 
 // ---------------------------------------------------------------- armar el banner
-function armar() {
+function armar(base) {
   const monto = conPuntos($("monto").value.trim() || C.monto_original);
   const datos = $("datos").value.trim();
   const m = encajar(componerMonto(monto), C.pozo, +$("ajAlto").value || 1, +$("ajAncho").value || 1.35);
   const f = (v) => v.toFixed(1);
   let pozo = `<image x="${f(m.nx)}" y="${f(m.ny)}" width="${f(m.ancho)}" height="${f(m.alto)}" ` +
-    `href="${aDatos(m.red, 0.9)}" preserveAspectRatio="xMidYMid meet" />`;
+    `href="${aDatos(m.red, nivel() ? nivel().q : 0.9)}" preserveAspectRatio="xMidYMid meet" />`;
   let css = "";
   if ($("brActivo").checked) {
     const b = capaBrillo(m);
@@ -236,7 +279,7 @@ function armar() {
     css = b.css;
   }
   const titulo = xml(C.titulo.split(C.monto_original).join(monto));
-  const svg = PLANTILLA.replace("<!--SVGN:POZO-->", () => pozo)
+  const svg = base.replace("<!--SVGN:POZO-->", () => pozo)
     .replace("<!--SVGN:FECHA-->", () => (datos ? dibujarBarra(datos) : ""))
     .replace("/*SVGN:CSS*/", () => css)
     .split("__SVGN_TITULO__").join(titulo);
@@ -255,14 +298,18 @@ async function actualizar() {
   estado("Armando el banner…");
   await new Promise((r) => setTimeout(r, 20));
   try {
-    ultimo = armar();
+    const base = await plantillaPara($("peso").value);
+    ultimo = armar(base);
     const blob = new Blob([ultimo.svg], { type: "image/svg+xml" });
     if (urlVista) URL.revokeObjectURL(urlVista);
     urlVista = URL.createObjectURL(blob);
     $("vista").src = urlVista;
     if (!$("nombre").dataset.tocado) $("nombre").value = ultimo.nombre;
     $("bDescargar").disabled = false;
-    estado(`Listo: ${ultimo.monto} · ${(blob.size / 1024 / 1024).toFixed(2)} MB`);
+    const mb = blob.size / 1024 / 1024;
+    $("pesoFinal").textContent = mb < 1 ? Math.round(blob.size / 1024) + " KB" : mb.toFixed(2) + " MB";
+    $("pesoFinal").className = mb > 1.5 ? "grande" : "";
+    estado(`Listo: ${ultimo.monto} · ${$("pesoFinal").textContent}`);
   } catch (e) {
     console.error(e);
     estado("Algo falló al armar el banner: " + e.message, true);

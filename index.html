@@ -5,15 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SVGneitor 3000</title>
 <meta name="robots" content="noindex">
+<link rel="icon" href="img/icono.png">
 <style>
   :root { --azul: #0b2b55; --azul2: #123d78; --amarillo: #ffe600; --rojo: #d60015; --fondo: #0a1830; --texto: #eef3ff; }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--fondo); color: var(--texto); }
-  header { padding: 18px 28px; background: linear-gradient(90deg, var(--azul), var(--azul2)); border-bottom: 3px solid var(--amarillo);
-    display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
-  header h1 { margin: 0; font-size: 26px; letter-spacing: .5px; }
-  header h1 b { color: var(--amarillo); }
-  header span { opacity: .8; font-size: 14px; }
+  header { max-width: 1280px; margin: 0 auto; padding: 18px 28px 0; text-align: center; }
+  header h1 { margin: 0; line-height: 0; }
+  header h1 img { width: 100%; max-height: 300px; object-fit: cover; height: auto; border-radius: 14px;
+    border: 2px solid #22406f; box-shadow: 0 8px 30px rgba(0, 0, 0, .45); }
+  header span { display: block; margin-top: 12px; opacity: .8; font-size: 15px; }
   main { max-width: 1280px; margin: 0 auto; padding: 22px 28px 40px; }
   .vista { background: #050d1c; border: 1px solid #22406f; border-radius: 12px; padding: 10px; }
   .vista img { width: 100%; display: block; aspect-ratio: 1800 / 438; }
@@ -40,11 +41,13 @@
   .sec { background: transparent; color: var(--texto); border: 1px solid #2f5590; font-size: 13px; padding: 7px 12px; font-weight: 600; }
   #cargando { padding: 60px; text-align: center; font-size: 18px; opacity: .8; }
   #brilloOpc { transition: opacity .2s; }
+  #pesoFinal { color: #7dff9a; }
+  #pesoFinal.grande { color: #ff8a8a; }
 </style>
 </head>
 <body>
 <header>
-  <h1>SVG<b>neitor</b> 3000</h1>
+  <h1><picture><source srcset="img/banner.webp" type="image/webp"><img src="img/banner.jpg" width="1983" height="793" alt="SVGneitor 3000"></picture></h1>
   <span>Banner Kino: cambia el monto y los datos del sorteo y descarga el SVG animado.</span>
 </header>
 <main>
@@ -109,6 +112,14 @@
 
       <section>
         <h2><i>4</i> Descargar</h2>
+        <label for="peso">Peso del archivo</label>
+        <select id="peso">
+          <option value="alta" selected>Alta calidad (recomendado)</option>
+          <option value="media">Media (más liviano)</option>
+          <option value="liviana">Liviana (lo más liviano)</option>
+          <option value="original">Original (sin comprimir, ~2,5 MB)</option>
+        </select>
+        <div class="nota" id="notaPeso">Pesará: <b id="pesoFinal">…</b> · la guía de la web pide menos de 1,5 MB.</div>
         <label for="nombre">Nombre del archivo</label>
         <input type="text" id="nombre" autocomplete="off">
         <button class="pri" id="bDescargar" type="button" disabled>⬇️ Descargar banner</button>

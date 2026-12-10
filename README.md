@@ -9,7 +9,8 @@ Página para armar el banner animado del Kino (SVG) cambiando el **monto del poz
 1. Escribe el monto (solo números; el «$» y los puntos se ponen solos).
 2. Escribe la fecha y el número de sorteo de la barra roja.
 3. Ajusta el brillo si quieres (color, intensidad, cuándo pasa).
-4. Pulsa **Descargar banner**: el SVG queda en tu carpeta de Descargas.
+4. Elige el **peso del archivo**: Alta (~0,7 MB, recomendado), Media (~0,45 MB), Liviana (~0,3 MB) u Original (~2,5 MB, sin comprimir). La guía de la web pide menos de 1,5 MB.
+5. Pulsa **Descargar banner**: el SVG queda en tu carpeta de Descargas.
 
 Todo se arma en el navegador; no se sube nada a ningún servidor y no hace falta Photoshop.
 
