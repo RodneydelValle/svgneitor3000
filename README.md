@@ -31,7 +31,7 @@ Todo se arma en el navegador; no se sube nada a ningún servidor y no hace falta
 - `datos/plantilla.svg`: el banner con marcas donde van el monto, la barra y el brillo.
 - `datos/config.json`: medidas y posiciones.
 - `editor.js`: objetos, capas, fotogramas y línea de tiempo.
-- `img/banner_animado.svg`: la animación de la cabecera.
+- `img/banner_animado.webm` / `.mp4`: la animación de la cabecera (1280×720, en loop).
 
 Estos archivos se generan con `web/construir_web.py` del kit privado (necesita Photoshop y los PSD). Si cambian los PSD o el banner, se vuelve a generar y se sube aquí.
 
