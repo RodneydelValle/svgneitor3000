@@ -15,7 +15,15 @@ const CURVAS = [
   ["ease-in-out", "Suave"], ["ease-out", "Frena al llegar"], ["ease-in", "Acelera"], ["linear", "Lineal"],
   ["cubic-bezier(.34,1.56,.64,1)", "Con rebote"], ["step-end", "Salto (sin transición)"], ["ease", "Normal"],
 ];
-const ED = { sel: "boton-jugar", clave: -1, orig: {}, est: {}, anims: [], pausado: false, tVista: 0, raiz: null, svg: null };
+const ED = { sel: "boton-jugar", pista: "s", clave: -1, foco: "elemento", deshacer: [], orig: {}, origP: {}, est: {}, anims: [], pausado: false, tVista: 0, raiz: null, svg: null };
+// cada propiedad tiene su propia línea de animación, con sus fotogramas y curvas (como en After Effects)
+const PROPS = [
+  { k: "s", n: "Escala", def: 1, paso: 0.01, cls: "cesc", ver: (v) => v.toFixed(2).replace(".", ",") },
+  { k: "o", n: "Opacidad", def: 1, paso: 0.1, cls: "cop", ver: (v) => Math.round(v * 100) + " %" },
+  { k: "x", n: "Posición X", def: 0, paso: 1, cls: "cx", ver: (v) => Math.round(v) + " px" },
+  { k: "y", n: "Posición Y", def: 0, paso: 1, cls: "cy", ver: (v) => Math.round(v) + " px" },
+];
+const prop = (k) => PROPS.find((p) => p.k === k);
 
 const obj = (id) => OBJETOS.find((o) => o.id === id);
 const pc = (t) => (100 * t) / C.ciclo;
@@ -29,14 +37,14 @@ function iniciarEditor() {
   for (const o of OBJETOS) {
     const regla = css.match(new RegExp("#" + o.id + "\\s*\\{\\s*animation:\\s*([\\w-]+)([^;}]*)"));
     const def = regla && /linear/.test(regla[2]) ? "linear" : "ease";
-    ED.orig[o.id] = regla ? leerKeyframes(css, regla[1], def) : [{ t: 0, o: 1, s: 1, x: 0, y: 0, c: "linear" }];
+    fijarOrig(o.id, regla ? leerKeyframes(css, regla[1], def) : [{ t: 0, o: 1, s: 1, x: 0, y: 0, c: "linear" }]);
     const ancla = PLANTILLA.match(new RegExp('<g id="' + o.id + '-ancla" transform="translate\\(([-\\d.]+) ([-\\d.]+)\\)"'));
     if (ancla) Object.assign(o, { grupo: o.id + "-ancla", cx: +ancla[1], cy: +ancla[2], anclado: true });
     else {
       const t = tagImagen(PLANTILLA, o.id);
       Object.assign(o, { grupo: o.id, cx: t ? t.x + t.w / 2 : 900, cy: t ? t.y + t.h / 2 : 219, anclado: false });
     }
-    ED.est[o.id] = { img: null, archivo: "", escala: 1, dx: 0, dy: 0, claves: null, cache: {} };
+    ED.est[o.id] = { img: null, archivo: "", escala: 1, dx: 0, dy: 0, pistas: null, cache: {} };
   }
   // capas en el orden de la plantilla (la primera queda atrás); las de la plantilla que no se editan también se pueden reordenar
   const fijas = [["fecha", "Barra roja (fecha)", ["fecha"]], ["legal", "Texto legal", ["legal"]],
@@ -101,33 +109,111 @@ function cajaVisible(c) {
   return x1 < 0 ? [0, 0, c.width, c.height] : [x0, y0, x1 + 1, y1 + 1];
 }
 
-// ---------------------------------------------------------------- fotogramas
-const claves = (id) => ED.est[id].claves || ED.orig[id];
+// ---------------------------------------------------------------- fotogramas: una lista {t, v, c} por propiedad
+// Separa una animación de fotogramas combinados ({t,o,s,x,y,c}) en una línea por propiedad, sin los fotogramas
+// que no cambian nada en esa propiedad (los que quedan en medio de dos con el mismo valor).
+function aPistas(cl) {
+  const P = {}, igual = (a, b) => Math.abs(a - b) < 1e-6;
+  for (const { k, def } of PROPS) {
+    const l = (cl.length ? cl : [{ t: 0, [k]: def, c: "linear" }]).map((q) => ({ t: q.t, v: q[k], c: q.c }));
+    let r = l.filter((q, i) => i === 0 || i === l.length - 1 || !(igual(q.v, l[i - 1].v) && igual(q.v, l[i + 1].v)));
+    if (r.every((q) => igual(q.v, r[0].v))) r = [r[0]];
+    P[k] = r;
+  }
+  return P;
+}
+function fijarOrig(id, cl) {
+  ED.orig[id] = cl;
+  ED.origP[id] = aPistas(cl);
+}
+const pistas = (id) => ED.est[id].pistas || ED.origP[id];
+const pista = (id, k = ED.pista) => pistas(id)[k];
+const contarClaves = (P) => PROPS.reduce((n, p) => n + P[p.k].length, 0);
+
+// ---------------------------------------------------------------- curvas y suavizado (como el «Easy Ease» de After)
+// Cada tramo entre dos fotogramas tiene una curva cubic-bezier(x1,y1,x2,y2): (x1,y1) es cómo sale del fotograma de la
+// izquierda y (x2,y2) cómo llega al de la derecha. Suavizar un fotograma = salir y llegar con velocidad cero.
+const BEZ = { linear: [0, 0, 1, 1], ease: [0.25, 0.1, 0.25, 1], "ease-in": [0.42, 0, 1, 1], "ease-out": [0, 0, 0.58, 1], "ease-in-out": [0.42, 0, 0.58, 1] };
+function aBezier(c) {
+  if (BEZ[c]) return [...BEZ[c]];
+  const m = /cubic-bezier\(([^)]+)\)/.exec(c || "");
+  if (m) { const v = m[1].split(",").map(Number); if (v.length === 4 && v.every(isFinite)) return v; }
+  return [0, 0, 1, 1];
+}
+function deBezier(v) {
+  const r = v.map((x) => Math.round(x * 1000) / 1000);
+  for (const [k, b] of Object.entries(BEZ)) if (b.every((x, i) => Math.abs(x - r[i]) < 1e-3)) return k;
+  return `cubic-bezier(${r.join(",")})`;
+}
+function facil(c, u) {
+  if (c === "linear") return u;
+  if (c === "step-end") return 0;
+  const [x1, y1, x2, y2] = aBezier(c);
+  const bz = (s, a, b) => 3 * (1 - s) * (1 - s) * s * a + 3 * (1 - s) * s * s * b + s * s * s;
+  let lo = 0, hi = 1, s = u;
+  for (let i = 0; i < 24; i++) { s = (lo + hi) / 2; if (bz(s, x1, x2) < u) lo = s; else hi = s; }
+  return bz(s, y1, y2);
+}
+const llegaSuave = (cl, i) => i > 0 && cl[i - 1].c !== "step-end" && (aBezier(cl[i - 1].c)[2] < 0.999 || aBezier(cl[i - 1].c)[3] < 0.999);
+const saleSuave = (cl, i) => i < cl.length - 1 && cl[i].c !== "step-end" && (aBezier(cl[i].c)[0] > 0.001 || aBezier(cl[i].c)[1] > 0.001);
+
+function suavizar(p, i, modo, fuerza) {
+  const cl = propias(ED.sel)[p], k = cl[i];
+  if (!k) return;
+  const f = Math.max(0.05, Math.min(0.95, fuerza));
+  const entrada = modo === "ambos" || modo === "entrada" || modo === "lineal";
+  const salida = modo === "ambos" || modo === "salida" || modo === "lineal";
+  if (entrada && i > 0) {
+    const b = aBezier(cl[i - 1].c);
+    [b[2], b[3]] = modo === "lineal" ? [1, 1] : [1 - f, 1];
+    cl[i - 1].c = deBezier(b);
+  }
+  if (salida && i < cl.length - 1) {
+    const b = aBezier(k.c);
+    [b[0], b[1]] = modo === "lineal" ? [0, 0] : [f, 0];
+    k.c = deBezier(b);
+  }
+}
+
+function nombreCurva(v) {
+  const b = aBezier(v), sale = b[0] > 0.001 && Math.abs(b[1]) < 0.001, llega = b[2] < 0.999 && Math.abs(b[3] - 1) < 0.001;
+  if (b[1] > 1 || b[1] < 0 || b[3] > 1 || b[3] < 0) return "Personalizada";
+  return sale && llega ? "Suavizado" : sale ? "Suave al salir" : llega ? "Suave al llegar" : "Personalizada";
+}
+// las líneas propias del objeto (si todavía usa la animación original, se copia para editarla)
 function propias(id) {
   const e = ED.est[id];
-  if (!e.claves) e.claves = ED.orig[id].map((k) => ({ ...k }));
-  return e.claves;
+  if (!e.pistas) {
+    const o = ED.origP[id];
+    e.pistas = Object.fromEntries(PROPS.map(({ k }) => [k, o[k].map((q) => ({ ...q }))]));
+  }
+  return e.pistas;
 }
 
-function valor(cl, t) {
-  if (!cl.length) return { o: 1, s: 1, x: 0, y: 0 };
-  if (t <= cl[0].t) return cl[0];
-  for (let i = 0; i < cl.length - 1; i++) {
-    const a = cl[i], b = cl[i + 1];
+function valorP(L, t, def) {
+  if (!L || !L.length) return def;
+  if (t <= L[0].t) return L[0].v;
+  for (let i = 0; i < L.length - 1; i++) {
+    const a = L[i], b = L[i + 1];
     if (t <= b.t) {
-      if (a.c === "step-end" || b.t === a.t) return a;
-      const u = (t - a.t) / (b.t - a.t);
-      return { o: a.o + (b.o - a.o) * u, s: a.s + (b.s - a.s) * u, x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u };
+      if (a.c === "step-end" || b.t === a.t) return a.v;
+      return a.v + (b.v - a.v) * facil(a.c, (t - a.t) / (b.t - a.t));
     }
   }
-  return cl[cl.length - 1];
+  return L[L.length - 1].v;
 }
 
-function visibles(cl) {
-  const N = 440, tramos = [];
+function valor(id, t) {
+  const P = pistas(id), r = {};
+  for (const p of PROPS) r[p.k] = valorP(P[p.k], t, p.def);
+  return r;
+}
+
+function visibles(id) {
+  const N = 440, tramos = [], L = pistas(id).o;
   let ini = null;
   for (let i = 0; i <= N; i++) {
-    const t = (i / N) * C.ciclo, ve = valor(cl, t).o > 0.02;
+    const t = (i / N) * C.ciclo, ve = valorP(L, t, 1) > 0.02;
     if (ve && ini === null) ini = t;
     if ((!ve || i === N) && ini !== null) { tramos.push([ini, t]); ini = null; }
   }
@@ -160,20 +246,36 @@ function generar(tipo, emp, dur, reb, tam, cada, salida) {
 function cssObjetos() {
   let css = "";
   for (const o of OBJETOS) if (o.secuencia) css += cssSecuencia(o, ED.est[o.id]);
+  // Escala y opacidad van en la capa del objeto; X e Y en dos grupos que la envuelven (#id-px y #id-py),
+  // porque en CSS la posición y la escala son la misma propiedad (transform) y si no, no se podrían animar por separado.
   for (const o of OBJETOS) {
-    const cl = o.nuevo ? claves(o.id) : ED.est[o.id].claves;
-    if (!cl || !cl.length) continue;
-    const l = [...cl].sort((a, b) => a.t - b.t);
-    const p = (t) => Math.max(0, Math.min(100, pc(t))).toFixed(3);
-    const reg = (q, k) => `${q}%{opacity:${k.o};transform:translate(${k.x}px,${k.y}px) scale(${k.s});animation-timing-function:${k.c}}`;
-    const kf = [];
-    if (l[0].t > 0) kf.push(reg("0", l[0]));
-    for (const k of l) kf.push(reg(p(k.t), k));
-    if (l[l.length - 1].t < C.ciclo) kf.push(reg("100", l[l.length - 1]));
-    css += ` #${o.id}{animation:svgn-${o.id} ${C.ciclo}s linear infinite both;` +
-      (o.anclado ? "" : "transform-box:fill-box;transform-origin:center;") + `}@keyframes svgn-${o.id}{${kf.join("")}}`;
+    const P = o.nuevo ? pistas(o.id) : ED.est[o.id].pistas;
+    if (!P) continue;
+    const an = (k) => `svgn-${o.id}-${k} ${C.ciclo}s linear infinite both`;
+    css += ` #${o.id}{animation:${an("s")},${an("o")};${o.anclado ? "" : "transform-box:fill-box;transform-origin:center;"}}` +
+      ` #${o.id}-px{animation:${an("x")}} #${o.id}-py{animation:${an("y")}}` +
+      kfCss(`svgn-${o.id}-s`, P.s, (v) => `transform:scale(${v})`) + kfCss(`svgn-${o.id}-o`, P.o, (v) => `opacity:${v}`) +
+      kfCss(`svgn-${o.id}-x`, P.x, (v) => `transform:translate(${v}px,0px)`) + kfCss(`svgn-${o.id}-y`, P.y, (v) => `transform:translate(0px,${v}px)`);
   }
   return css;
+}
+
+function kfCss(nombre, L, decl) {
+  const l = [...L].sort((a, b) => a.t - b.t);
+  const p = (t) => Math.max(0, Math.min(100, pc(t))).toFixed(3);
+  const reg = (q, k) => `${q}%{${decl(r3(k.v))};animation-timing-function:${k.c}}`;
+  const kf = [];
+  if (l[0].t > 0) kf.push(reg("0", l[0]));
+  for (const k of l) kf.push(reg(p(k.t), k));
+  if (l[l.length - 1].t < C.ciclo) kf.push(reg("100", l[l.length - 1]));
+  return `@keyframes ${nombre}{${kf.join("")}}`;
+}
+
+// mete la capa del objeto dentro de los grupos que mueven en X y en Y
+function anidar(svg, id) {
+  const r = rangoG(svg, id);
+  if (!r) return svg;
+  return svg.slice(0, r[0]) + `<g id="${id}-px"><g id="${id}-py">` + svg.slice(r[0], r[1]) + "</g></g>" + svg.slice(r[1]);
 }
 
 function envolver(svg, idg, transform, id) {
@@ -215,8 +317,8 @@ function aplicarObjetos(svg) {
       const { w, h } = e.caja, fin = svg.lastIndexOf("</svg>");
       const interior = e.cuadros ? cuadrosSvg(o, e, w, h, P)
         : `<image x="${f1(-w / 2)}" y="${f1(-h / 2)}" width="${f1(w)}" height="${f1(h)}" href="${hrefDe(e, w, P)}" preserveAspectRatio="xMidYMid meet" />`;
-      svg = svg.slice(0, fin) + `<g id="${o.id}-ancla" transform="translate(${o.cx} ${o.cy})"><g id="${o.id}" class="layer">` +
-        interior + `</g></g>\n` + svg.slice(fin);
+      svg = svg.slice(0, fin) + `<g id="${o.id}-ancla" transform="translate(${o.cx} ${o.cy})"><g id="${o.id}-px"><g id="${o.id}-py"><g id="${o.id}" class="layer">` +
+        interior + `</g></g></g></g>\n` + svg.slice(fin);
     } else if (e.img && o.imagen) {
       const t = tagImagen(svg, o.id);
       if (t) {
@@ -238,6 +340,7 @@ function aplicarObjetos(svg) {
       }
     }
     svg = envolver(svg, o.grupo, transformBase(o, e), o.id + "-ajuste");   // con id, para moverlo en vivo
+    if (!o.nuevo && e.pistas) svg = anidar(svg, o.id);
   }
   return ordenarCapas(svg);
 }
@@ -262,7 +365,7 @@ function ordenarCapas(svg) {
     for (const id of c.bloques) {
       const r = rangoG(svg, id);
       if (!r) continue;
-      partes.push(svg.slice(r[0], r[1]));
+      if (!c.oculta) partes.push(svg.slice(r[0], r[1]));   // una capa eliminada (oculta) no va en el banner
       svg = svg.slice(0, r[0]) + svg.slice(r[1]);
     }
   const fin = svg.lastIndexOf("</svg>");
@@ -290,11 +393,74 @@ function dibujarCapas() {
   const L = ED.capas;
   $("listaCapas").innerHTML = L.map((c, i) => {
     const fondo = c.k === "fondo-fijo";
-    return `<li class="capa${c.k === ED.capaSel ? " act" : ""}${c.plantilla ? " plantilla" : ""}${obj(c.k) && obj(c.k).nuevo ? " nueva" : ""}" ` +
-      `data-k="${c.k}" draggable="${!fondo}"><span class="z">${i + 1}</span><span class="n">${xml(nombreCapa(c))}</span>` +
+    return `<li class="capa${c.k === ED.capaSel ? " act" : ""}${c.plantilla ? " plantilla" : ""}${obj(c.k) && obj(c.k).nuevo ? " nueva" : ""}${c.oculta ? " oculta" : ""}" ` +
+      `data-k="${c.k}">${fondo ? "" : `<span class="asa-capa" title="Arrastra para cambiar el orden">⠿</span>`}<span class="z">${i + 1}</span><span class="n">${xml(nombreCapa(c))}</span>` +
       (fondo ? `<span class="candado" title="El fondo queda siempre atrás">🔒</span>`
-        : `<button type="button" data-a="1" title="Subir (más adelante)">▲</button><button type="button" data-a="-1" title="Bajar (más atrás)">▼</button>`) + `</li>`;
+        : `<button type="button" data-ver="1" title="${c.oculta ? "Volver a ponerla en el banner" : "Sacarla del banner (como Supr)"}">${c.oculta ? "🚫" : "👁"}</button>`) + `</li>`;
   }).reverse().join("");
+}
+
+// Capas: se arrastran fila sobre fila (con el mouse o el dedo) y las demás se corren para hacerle espacio.
+// La lista se ve al revés que ED.capas: arriba = al frente = el último del arreglo.
+function conectarCapas() {
+  const lista = $("listaCapas");
+  let A = null;
+  lista.addEventListener("pointerdown", (ev) => {
+    const li = ev.target.closest("li");
+    if (!li || ev.button !== 0 || ev.target.closest("button")) return;
+    A = { li, k: li.dataset.k, y0: ev.clientY, activo: false };
+  });
+  window.addEventListener("pointermove", (ev) => {
+    if (!A) return;
+    const dy = ev.clientY - A.y0;
+    if (!A.activo) {
+      if (Math.abs(dy) < 5) return;
+      if (A.k === "fondo-fijo") { estado("El fondo siempre queda atrás de todo.", true); A = null; return; }
+      const items = [...lista.children];
+      Object.assign(A, { activo: true, items, di: items.indexOf(A.li), h: A.li.getBoundingClientRect().height,
+        max: items.length - 1 - (items[items.length - 1].dataset.k === "fondo-fijo" ? 1 : 0) });
+      A.li.classList.add("arrastrando");
+      lista.classList.add("ordenando");
+    }
+    ev.preventDefault();
+    A.ti = Math.max(0, Math.min(A.max, A.di + Math.round(dy / A.h)));
+    A.li.style.transform = `translateY(${dy}px)`;
+    A.items.forEach((x, j) => {
+      if (x === A.li) return;
+      const corre = A.ti > A.di ? (j > A.di && j <= A.ti ? -A.h : 0) : (j >= A.ti && j < A.di ? A.h : 0);
+      x.style.transform = corre ? `translateY(${corre}px)` : "";
+    });
+  });
+  const soltar = () => {
+    if (!A) return;
+    const a = A;
+    A = null;
+    if (!a.activo) return;
+    lista.classList.remove("ordenando");
+    ED.sinClic = true;   // el clic que llega después de soltar no cuenta
+    setTimeout(() => (ED.sinClic = false), 50);
+    if (a.ti === undefined || a.ti === a.di) { dibujarCapas(); return; }
+    const orden = a.items.map((x) => x.dataset.k);
+    orden.splice(a.ti, 0, orden.splice(a.di, 1)[0]);
+    ED.capas = orden.reverse().map((k) => ED.capas.find((c) => c.k === k));
+    const j = zDe(a.k), L = ED.capas, min = L[0].k === "fondo-fijo" ? 1 : 0;
+    estado(`«${nombreCapa(L[j])}» ahora es la capa ${j + 1} de ${L.length} (${j === L.length - 1 ? "al frente" : j === min ? "lo más atrás" : "en medio"}).`);
+    dibujarCapas(); cambiado();
+  };
+  window.addEventListener("pointerup", soltar);
+  window.addEventListener("pointercancel", soltar);
+  lista.addEventListener("click", (ev) => {
+    if (ED.sinClic) return;
+    const li = ev.target.closest("li");
+    if (!li) return;
+    const k = li.dataset.k, c = ED.capas.find((x) => x.k === k);
+    if (ev.target.closest("button[data-ver]")) {
+      if (c.oculta) mostrarCapa(k); else quitarElemento(k);
+      return;
+    }
+    if (obj(k)) seleccionar(k);
+    else { ED.capaSel = k; dibujarCapas(); }
+  });
 }
 
 // ---------------------------------------------------------------- secuencias de cuadros (por ejemplo una explosión)
@@ -378,8 +544,8 @@ function agregarSecuencia(cuadros, nombre) {
   const id = "nuevo-" + ++nNuevo, c0 = cuadros[0];
   const r = Math.min(420 / c0.width, 300 / c0.height, 1);
   OBJETOS.push({ id, nombre: nombre.slice(0, 20), imagen: true, nuevo: true, secuencia: true, anclado: true, grupo: id + "-ancla", cx: 900, cy: 219 });
-  ED.orig[id] = [{ t: 0, o: 1, s: 1, x: 0, y: 0, c: "linear" }];
-  ED.est[id] = { img: c0, cuadros, archivo: nombre, escala: 1, dx: 0, dy: 0, claves: null, cache: {}, cacheC: cuadros.map(() => ({})),
+  fijarOrig(id, [{ t: 0, o: 1, s: 1, x: 0, y: 0, c: "linear" }]);
+  ED.est[id] = { img: c0, cuadros, archivo: nombre, escala: 1, dx: 0, dy: 0, pistas: null, cache: {}, cacheC: cuadros.map(() => ({})),
     caja: { w: c0.width * r, h: c0.height * r }, seq: { fps: 24, inicio: 1, modo: "una", fin: "oculta", paso: 1 } };
   ED.capas.push({ k: id, bloques: [id + "-ajuste"] });
   dibujarChips();
@@ -479,8 +645,8 @@ function agregarElemento(img, archivo) {
   const r = Math.min(420 / img.width, 300 / img.height, 1);
   const nombre = archivo.replace(/\.[^.]+$/, "").slice(0, 20) || "Imagen " + nNuevo;
   OBJETOS.push({ id, nombre, imagen: true, nuevo: true, anclado: true, grupo: id + "-ancla", cx: 900, cy: 219 });
-  ED.orig[id] = generar("pop", 0.5, 0.6, 0.12, 1.06, 2, true);
-  ED.est[id] = { img, archivo, escala: 1, dx: 0, dy: 0, claves: null, cache: {}, caja: { w: img.width * r, h: img.height * r } };
+  fijarOrig(id, generar("pop", 0.5, 0.6, 0.12, 1.06, 2, true));
+  ED.est[id] = { img, archivo, escala: 1, dx: 0, dy: 0, pistas: null, cache: {}, caja: { w: img.width * r, h: img.height * r } };
   ED.capas.push({ k: id, bloques: [id + "-ajuste"] });   // entra al frente
   dibujarChips();
   seleccionar(id);
@@ -488,23 +654,59 @@ function agregarElemento(img, archivo) {
   programar();
 }
 
-function quitarElemento() {
-  const o = obj(ED.sel);
-  if (!o || !o.nuevo) return;
-  descartarPose();
-  OBJETOS.splice(OBJETOS.indexOf(o), 1);
-  delete ED.est[o.id];
-  delete ED.orig[o.id];
-  ED.capas = ED.capas.filter((c) => c.k !== o.id);
+// Eliminar (Supr): un elemento agregado se quita del todo; una parte de la plantilla se saca del banner (queda en Capas
+// con 🚫 para volver a ponerla). Todo se puede deshacer con Ctrl+Z.
+function quitarElemento(k = ED.sel) {
+  const c = ED.capas.find((x) => x.k === k);
+  if (!c) return;
+  if (k === "fondo-fijo") { estado("El fondo no se elimina: si quieres otro, cárgale una imagen nueva.", true); return; }
+  const o = obj(k), nombre = nombreCapa(c);
+  if (ED.pose) descartarPose();
+  cerrarMenuClave();
+  if (o && o.nuevo) {
+    ED.deshacer.push({ tipo: "quitar", o, oi: OBJETOS.indexOf(o), est: ED.est[k], orig: ED.orig[k], origP: ED.origP[k], c, ci: zDe(k) });
+    OBJETOS.splice(OBJETOS.indexOf(o), 1);
+    delete ED.est[k]; delete ED.orig[k]; delete ED.origP[k];
+    ED.capas = ED.capas.filter((x) => x !== c);
+    dibujarChips();
+    if (ED.sel === k) seleccionar(OBJETOS[0].id); else dibujarCapas();
+  } else {
+    if (c.oculta) return;
+    ED.deshacer.push({ tipo: "ocultar", k });
+    c.oculta = true;
+    dibujarChips(); dibujarCapas(); if (o) dibujarProps();
+  }
+  estado(`🗑 «${nombre}» eliminado del banner. Ctrl+Z para recuperarlo.`);
+  cambiado();
+}
+
+function mostrarCapa(k) {
+  const c = ED.capas.find((x) => x.k === k);
+  if (!c || !c.oculta) return;
+  c.oculta = false;
+  estado(`«${nombreCapa(c)}» volvió al banner.`);
+  dibujarChips(); dibujarCapas(); cambiado();
+}
+
+function deshacer() {
+  const u = ED.deshacer.pop();
+  if (!u) { estado("No hay nada que deshacer."); return; }
+  if (u.tipo === "ocultar") { mostrarCapa(u.k); return; }
+  OBJETOS.splice(Math.min(u.oi, OBJETOS.length), 0, u.o);
+  Object.assign(ED.est, { [u.o.id]: u.est }); ED.orig[u.o.id] = u.orig; ED.origP[u.o.id] = u.origP;
+  ED.capas.splice(Math.min(u.ci, ED.capas.length), 0, u.c);
   dibujarChips();
-  seleccionar(OBJETOS[0].id);
-  estado(`Elemento «${o.nombre}» quitado.`);
-  programar();
+  seleccionar(u.o.id);
+  estado(`↶ «${u.o.nombre}» recuperado.`);
+  cambiado();
 }
 
 function dibujarChips() {
+  const oculta = (id) => (ED.capas.find((c) => c.k === id) || {}).oculta;
   $("objChips").innerHTML = OBJETOS.map((o) =>
-    `<button type="button" class="chip${o.nuevo ? " nuevo" : ""}" data-id="${o.id}">${xml(o.nombre)}</button>`).join("");
+    `<button type="button" class="chip${o.nuevo ? " nuevo" : ""}${oculta(o.id) ? " oculto" : ""}" data-id="${o.id}"` +
+    `${oculta(o.id) ? ' title="Eliminado del banner (🚫 en Capas para volver a ponerlo)"' : ""}>${xml(o.nombre)}</button>`).join("");
+  document.querySelectorAll("#objChips .chip").forEach((b) => b.classList.toggle("act", b.dataset.id === ED.sel));
 }
 
 // ---------------------------------------------------------------- vista previa animada (dentro de un shadow DOM)
@@ -547,6 +749,7 @@ function cuadro() {
   const t = tiempoActual();
   $("tiempo").textContent = seg(t);
   $("cabezal").style.left = pc(t) + "%";
+  valoresEnVivo(t);
   const m = $("marco"), a = $("anclaje"), el = ED.raiz && ED.raiz.getElementById(ED.sel);
   if (el && $("verMarco").checked) {
     const r = el.getBoundingClientRect(), v = m.parentElement.getBoundingClientRect();
@@ -571,12 +774,12 @@ function dibujarLinea() {
   $("regla").innerHTML = r;
   let h = "";
   for (const o of [...OBJETOS].sort((a, b) => zDe(b.id) - zDe(a.id))) {
-    const cl = claves(o.id), sel = o.id === ED.sel, e = ED.est[o.id];
-    const tramos = visibles(cl).map(([a, b]) => `<div class="tramo" style="left:${pc(a)}%;width:${pc(b - a)}%"></div>`).join("");
-    const puntos = cl.map((k, i) => sel
-      ? `<div class="rombo${i === ED.clave ? " act" : ""}" data-i="${i}" style="left:${pc(k.t)}%" title="${seg(k.t)}"></div>`
-      : `<div class="punto" style="left:${pc(k.t)}%"></div>`).join("");
-    const marcas = (e.claves ? "<em>animación propia</em>" : "") + (e.img ? "<em>imagen nueva</em>" : "") + (e.escala !== 1 || e.dx || e.dy ? "<em>escala/posición</em>" : "");
+    const P = pistas(o.id), sel = o.id === ED.sel, e = ED.est[o.id];
+    const tramos = visibles(o.id).map(([a, b]) => `<div class="tramo" style="left:${pc(a)}%;width:${pc(b - a)}%"></div>`).join("");
+    // en la fila del objeto: un punto por cada momento que tiene fotograma en alguna propiedad
+    const tiempos = [...new Set(PROPS.flatMap((p) => P[p.k].map((q) => q.t.toFixed(3))))];
+    const puntos = tiempos.map((t) => `<div class="punto" style="left:${pc(+t)}%"></div>`).join("");
+    const marcas = (e.pistas ? "<em>animación propia</em>" : "") + (e.img ? "<em>imagen nueva</em>" : "") + (e.escala !== 1 || e.dx || e.dy ? "<em>escala/posición</em>" : "");
     let seq = "";
     if (o.secuencia) {
       const { L } = tiemposSeq(e), S = e.seq;
@@ -585,25 +788,52 @@ function dibujarLinea() {
         (S.modo === "una" && S.fin === "queda" ? `<div class="seq queda" style="left:${pc(b)}%;width:${pc(C.ciclo - b)}%"></div>` : "");
     }
     h += `<div class="carril${sel ? " sel" : ""}" data-id="${o.id}"><div class="eti"><b>${xml(o.nombre)}</b>${marcas}</div>` +
-      `<div class="pista">${tramos}${seq}${sel ? curvaSvg(cl) : ""}${puntos}</div></div>`;
+      `<div class="pista">${tramos}${seq}${puntos}</div></div>`;
+    if (sel) h += `<div class="subs">${PROPS.map((p) => filaPropiedad(o.id, p)).join("")}</div>`;
   }
   $("carriles").innerHTML = h;
+  valoresEnVivo(tiempoActual());
 }
 
-function curvaSvg(cl) {
-  const N = 300, ss = [];
-  for (let i = 0; i <= N; i++) ss.push(valor(cl, (i / N) * C.ciclo));
-  const smin = Math.min(0.9, ...ss.map((v) => v.s)), smax = Math.max(1.1, ...ss.map((v) => v.s));
-  const ys = (s) => 92 - ((s - smin) / (smax - smin)) * 84;
-  const pts = (f) => ss.map((v, i) => `${((i / N) * 1000).toFixed(1)},${f(v).toFixed(1)}`).join(" ");
-  return `<svg class="curva" viewBox="0 0 1000 100" preserveAspectRatio="none">` +
-    `<line x1="0" x2="1000" y1="${ys(1)}" y2="${ys(1)}" class="uno"/>` +
-    `<polyline points="${pts((v) => 92 - v.o * 84)}" class="cop"/><polyline points="${pts((v) => ys(v.s))}" class="cesc"/></svg>`;
+// una línea por propiedad: su curva, sus fotogramas y un botón para marcar solo esa propiedad
+function filaPropiedad(id, p) {
+  const L = pista(id, p.k), act = ED.pista === p.k;
+  const rombos = L.map((q, i) =>
+    `<div class="rombo${act && i === ED.clave ? " act" : ""}${llegaSuave(L, i) || saleSuave(L, i) ? " suave" : ""}" data-p="${p.k}" data-i="${i}" ` +
+    `style="left:${pc(q.t)}%" title="${p.n} ${p.ver(q.v)} a los ${seg(q.t)} · clic = suavizar o borrar · arrastra para moverlo"></div>`).join("");
+  return `<div class="sub${act ? " act" : ""}" data-p="${p.k}"><div class="eti"><i class="c ${p.cls}"></i><b>${p.n}</b>` +
+    `<span class="val" data-p="${p.k}"></span><button type="button" class="mas" data-p="${p.k}" ` +
+    `title="Marcar solo ${p.n.toLowerCase()} en el tiempo actual">◆+</button></div>` +
+    `<div class="pista">${curvaSvg(L, p)}${rombos}</div></div>`;
+}
+
+function curvaSvg(L, p) {
+  const N = 300, vs = [];
+  for (let i = 0; i <= N; i++) vs.push(valorP(L, (i / N) * C.ciclo, p.def));
+  let lo = Math.min(...vs), hi = Math.max(...vs);
+  if (p.k === "o") { lo = 0; hi = 1; }
+  else if (p.k === "s") { lo = Math.min(lo, 0.9); hi = Math.max(hi, 1.1); }
+  else if (hi - lo < 20) { const m = (hi + lo) / 2; lo = m - 10; hi = m + 10; }
+  const y = (v) => 88 - ((v - lo) / (hi - lo || 1)) * 76;
+  const ref = p.k === "o" ? "" : `<line x1="0" x2="1000" y1="${y(p.def).toFixed(1)}" y2="${y(p.def).toFixed(1)}" class="uno"/>`;
+  return `<svg class="curva" viewBox="0 0 1000 100" preserveAspectRatio="none">${ref}` +
+    `<polyline points="${vs.map((v, i) => `${((i / N) * 1000).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}" class="${p.cls}"/></svg>`;
+}
+
+// el valor de cada propiedad en el tiempo del cabezal, al lado de su nombre
+function valoresEnVivo(t) {
+  const P = ED.sel && ED.est[ED.sel] && pistas(ED.sel);
+  if (!P) return;
+  for (const el of $("carriles").querySelectorAll(".sub .val")) {
+    const p = prop(el.dataset.p), txt = p.ver(valorP(P[p.k], t, p.def));
+    if (el.textContent !== txt) el.textContent = txt;
+  }
 }
 
 // ---------------------------------------------------------------- panel del objeto
 function seleccionar(id) {
   if (ED.pose && ED.pose.id !== id) descartarPose();
+  if (id !== ED.sel) cerrarMenuClave();
   ED.sel = id;
   ED.capaSel = id;
   ED.clave = -1;
@@ -616,13 +846,14 @@ function seleccionar(id) {
 }
 
 function dibujarProps() {
-  const o = obj(ED.sel), e = ED.est[o.id], cl = claves(o.id);
+  const o = obj(ED.sel), e = ED.est[o.id], P = pistas(o.id);
   document.querySelectorAll("#objChips .chip").forEach((b) => b.classList.toggle("act", b.dataset.id === o.id));
   $("objNombre").textContent = o.nombre;
-  const tr = visibles(cl);
-  $("objInfo").textContent = tr.length
-    ? `Aparece a los ${seg(tr[0][0])} · se va a los ${seg(tr[tr.length - 1][1])} · ${cl.length} fotogramas`
-    : "No se ve en ningún momento (opacidad 0)";
+  const tr = visibles(o.id);
+  $("objInfo").textContent = (tr.length
+    ? `Aparece a los ${seg(tr[0][0])} · se va a los ${seg(tr[tr.length - 1][1])}`
+    : "No se ve en ningún momento (opacidad 0)") +
+    ` · fotogramas: ${PROPS.map((p) => `${p.n.toLowerCase()} ${P[p.k].length}`).join(", ")}`;
   $("zonaImagen").hidden = !o.imagen;
   $("imgNombre").textContent = e.img ? `${e.archivo} (${e.img.width}×${e.img.height})` : "Imagen original de la plantilla";
   $("bImgOriginal").disabled = !e.img;
@@ -634,7 +865,9 @@ function dibujarProps() {
     $("seqFps").value = S.fps; $("seqIni").value = S.inicio; $("seqModo").value = S.modo; $("seqFin").value = S.fin; $("seqPaso").value = S.paso;
     infoSeq(e);
   }
-  $("bQuitarElem").hidden = !o.nuevo;
+  const capaO = ED.capas.find((x) => x.k === o.id) || {};
+  $("bQuitarElem").hidden = !!o.fondo;
+  $("bQuitarElem").textContent = capaO.oculta ? "↩ Volver a ponerlo en el banner" : "🗑 Eliminar del banner (Supr)";
   $("notaImagen").textContent = o.fondo ? "La imagen cubre todo el banner (1800×438); lo que sobre se recorta."
     : o.secuencia ? "Secuencia de cuadros agregada por ti. Ajusta su velocidad abajo, en «Secuencia»."
     : o.nuevo ? "Elemento agregado por ti. Puedes cambiar su imagen o quitarlo."
@@ -642,8 +875,8 @@ function dibujarProps() {
   $("escala").value = $("escalaN").value = e.escala;
   $("movX").value = e.dx;
   $("movY").value = e.dy;
-  $("modoAnim").textContent = e.claves ? "Animación propia (editada)" : "Animación original de la plantilla";
-  $("bAnimOriginal").disabled = !e.claves;
+  $("modoAnim").textContent = e.pistas ? "Animación propia (editada)" : "Animación original de la plantilla";
+  $("bAnimOriginal").disabled = !e.pistas;
   dibujarTabla();
 }
 
@@ -656,18 +889,27 @@ function infoSeq(e) {
   if (e.peso) $("seqPeso").textContent = Math.round(e.peso / 1024) + " KB";
 }
 
+// la tabla muestra los fotogramas de la propiedad elegida (pestañas arriba de la tabla)
 function dibujarTabla() {
-  const cl = claves(ED.sel);
+  const L = pista(ED.sel), p = prop(ED.pista);
+  $("tabPistas").innerHTML = PROPS.map((q) =>
+    `<button type="button" class="tab${q.k === ED.pista ? " act" : ""}" data-p="${q.k}"><i class="c ${q.cls}"></i>${q.n} ` +
+    `<small>${pista(ED.sel, q.k).length}</small></button>`).join("");
+  $("thValor").textContent = p.k === "o" ? "Opacidad (0-1)" : p.k === "s" ? "Escala (1 = normal)" : p.n + " (px)";
   const opc = (v) => {
-    const l = CURVAS.some(([c]) => c === v) ? CURVAS : [...CURVAS, [v, "Personalizada"]];
+    const l = CURVAS.some(([c]) => c === v) ? CURVAS : [...CURVAS, [v, nombreCurva(v)]];
     return l.map(([c, n]) => `<option value="${c}"${c === v ? " selected" : ""}>${n}</option>`).join("");
   };
   const num = (i, k, v, st) => `<input type="number" data-i="${i}" data-k="${k}" value="${+(+v).toFixed(3)}" step="${st}">`;
-  $("tablaClaves").innerHTML = cl.map((k, i) =>
-    `<tr data-i="${i}" class="${i === ED.clave ? "act" : ""}"><td>${i + 1}</td><td>${num(i, "t", k.t, 0.05)}</td><td>${num(i, "s", k.s, 0.01)}</td>` +
-    `<td>${num(i, "o", k.o, 0.1)}</td><td>${num(i, "x", k.x, 1)}</td><td>${num(i, "y", k.y, 1)}</td>` +
-    `<td><select data-i="${i}" data-k="c">${opc(k.c)}</select></td></tr>`).join("");
-  $("bMenosClave").disabled = $("bBorrar").disabled = ED.clave < 0;
+  $("tablaClaves").innerHTML = L.map((q, i) =>
+    `<tr data-i="${i}" class="${i === ED.clave ? "act" : ""}"><td>${i + 1}</td><td>${num(i, "t", q.t, 0.05)}</td><td>${num(i, "v", q.v, p.paso)}</td>` +
+    `<td><select data-i="${i}" data-k="c">${opc(q.c)}</select></td></tr>`).join("");
+  $("bMenosClave").disabled = $("bBorrar").disabled = $("bSuavizar").disabled = ED.clave < 0;
+}
+
+function elegirPista(k) {
+  if (ED.pista !== k) { ED.pista = k; ED.clave = -1; cerrarMenuClave(); }
+  dibujarLinea(); dibujarTabla();
 }
 
 function cambiado() {
@@ -675,14 +917,21 @@ function cambiado() {
   programar();
 }
 
-function ordenarClaves(k) {
-  const cl = propias(ED.sel);
-  cl.sort((a, b) => a.t - b.t);
-  ED.clave = cl.indexOf(k);
+function ordenarClaves(q, k = ED.pista) {
+  const L = propias(ED.sel)[k];
+  L.sort((a, b) => a.t - b.t);
+  ED.pista = k;
+  ED.clave = L.indexOf(q);
 }
 
 function conectar() {
   $("objChips").addEventListener("click", (ev) => { const b = ev.target.closest(".chip"); if (b) seleccionar(b.dataset.id); });
+  // qué borra Supr: lo último que se tocó (un fotograma o un elemento)
+  document.addEventListener("pointerdown", (ev) => {
+    const t = ev.target;
+    if (t.closest(".rombo, #tablaClaves, #menuClave, #tabPistas, .sub")) ED.foco = "clave";
+    else if (t.closest(".vista, #objChips, #listaCapas, #panelObjeto, .carril")) ED.foco = "elemento";
+  }, true);
   $("bPlay").addEventListener("click", () => irA(tiempoActual(), !ED.pausado));
   $("bInicio").addEventListener("click", () => irA(0, ED.pausado));
   document.addEventListener("keydown", (ev) => {
@@ -691,8 +940,13 @@ function conectar() {
       ev.preventDefault();
       irA(tiempoActual(), !ED.pausado);
     } else if (ev.key === "Delete" || ev.key === "Backspace") {
+      // Supr borra lo último que tocaste: un fotograma (◆ o fila de la tabla) o el elemento del banner
       ev.preventDefault();
-      borrarClave();
+      if (ED.foco === "clave" && ED.clave >= 0) borrarClave();
+      else quitarElemento(ED.capaSel || ED.sel);
+    } else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z") {
+      ev.preventDefault();
+      deshacer();
     } else if (ev.key === "Escape" && ED.pose) {
       descartarPose();
       estado("Pose descartada.");
@@ -725,20 +979,21 @@ function conectar() {
   // animación automática
   $("bAplicar").addEventListener("click", () => {
     const n = (id, d) => (isNaN(parseFloat($(id).value)) ? d : parseFloat($(id).value));
-    ED.est[ED.sel].claves = generar($("pTipo").value, n("pEmp", 0), Math.max(0.1, n("pDur", 0.6)), n("pReb", 0.12),
-      n("pTam", 1.06), n("pCada", 2), $("pSalida").checked);
+    ED.est[ED.sel].pistas = aPistas(generar($("pTipo").value, n("pEmp", 0), Math.max(0.1, n("pDur", 0.6)), n("pReb", 0.12),
+      n("pTam", 1.06), n("pCada", 2), $("pSalida").checked));
     ED.clave = -1;
     dibujarProps(); cambiado();
   });
-  $("bAnimOriginal").addEventListener("click", () => { ED.est[ED.sel].claves = null; ED.clave = -1; dibujarProps(); cambiado(); });
+  $("bAnimOriginal").addEventListener("click", () => { ED.est[ED.sel].pistas = null; ED.clave = -1; dibujarProps(); cambiado(); });
 
-  // tabla de fotogramas
+  // tabla de fotogramas (de la propiedad elegida)
+  $("tabPistas").addEventListener("click", (ev) => { const b = ev.target.closest("button[data-p]"); if (b) elegirPista(b.dataset.p); });
   const tabla = $("tablaClaves");
   tabla.addEventListener("input", (ev) => {
     const el = ev.target, i = +el.dataset.i, k = el.dataset.k;
     if (!k || k === "t") return;
-    const cl = propias(ED.sel);
-    cl[i][k] = k === "c" ? el.value : +el.value || 0;
+    const L = propias(ED.sel)[ED.pista];
+    L[i][k] = k === "c" ? el.value : +el.value || 0;
     $("modoAnim").textContent = "Animación propia (editada)";
     $("bAnimOriginal").disabled = false;
     cambiado();
@@ -746,9 +1001,9 @@ function conectar() {
   tabla.addEventListener("change", (ev) => {
     const el = ev.target;
     if (el.dataset.k !== "t") return;
-    const cl = propias(ED.sel), k = cl[+el.dataset.i];
-    k.t = r3(Math.max(0, Math.min(C.ciclo, +el.value || 0)));
-    ordenarClaves(k);
+    const q = propias(ED.sel)[ED.pista][+el.dataset.i];
+    q.t = r3(Math.max(0, Math.min(C.ciclo, +el.value || 0)));
+    ordenarClaves(q);
     dibujarProps(); cambiado();
   });
   tabla.addEventListener("click", (ev) => {
@@ -756,43 +1011,43 @@ function conectar() {
     if (!tr) return;
     ED.clave = +tr.dataset.i;
     tabla.querySelectorAll("tr").forEach((f) => f.classList.toggle("act", f === tr));
-    $("bMenosClave").disabled = $("bBorrar").disabled = false;
-    if (ev.target.tagName === "TD") irA(claves(ED.sel)[ED.clave].t, true);
+    $("bMenosClave").disabled = $("bBorrar").disabled = $("bSuavizar").disabled = false;
+    if (ev.target.tagName === "TD") irA(pista(ED.sel)[ED.clave].t, true);
     dibujarLinea();
   });
-  $("bMasClave").addEventListener("click", marcarAqui);
-  $("bMarcar").addEventListener("click", marcarAqui);
+  $("bMasClave").addEventListener("click", () => marcarAqui());
+  $("bMarcar").addEventListener("click", () => marcarAqui());
   conectarMano();
-  const lista = $("listaCapas");
-  lista.addEventListener("click", (ev) => {
-    const li = ev.target.closest("li");
-    if (!li) return;
-    const b = ev.target.closest("button");
-    if (b) { moverCapa(li.dataset.k, +b.dataset.a); return; }
-    if (obj(li.dataset.k)) seleccionar(li.dataset.k);
-    else { ED.capaSel = li.dataset.k; dibujarCapas(); }
-  });
-  lista.addEventListener("dragstart", (ev) => { ED.capaArr = ev.target.closest("li").dataset.k; ev.dataTransfer.effectAllowed = "move"; });
-  lista.addEventListener("dragover", (ev) => {
-    const li = ev.target.closest("li");
-    if (!li || !ED.capaArr) return;
-    ev.preventDefault();
-    lista.querySelectorAll("li").forEach((x) => x.classList.toggle("sobre", x === li));
-  });
-  lista.addEventListener("drop", (ev) => {
-    ev.preventDefault();
-    const li = ev.target.closest("li");
-    if (li && ED.capaArr) moverCapa(ED.capaArr, String(zDe(li.dataset.k)));
-    ED.capaArr = null;
-  });
-  lista.addEventListener("dragend", () => { ED.capaArr = null; lista.querySelectorAll("li").forEach((x) => x.classList.remove("sobre")); });
+  conectarCapas();
   $("bAlFrente").addEventListener("click", () => moverCapa(ED.capaSel, "frente"));
   $("bAlFondo").addEventListener("click", () => moverCapa(ED.capaSel, "fondo"));
-  $("bSubir").addEventListener("click", () => moverCapa(ED.capaSel, 1));
-  $("bBajar").addEventListener("click", () => moverCapa(ED.capaSel, -1));
+  $("menuClave").addEventListener("pointerdown", (ev) => ev.stopPropagation());
+  $("menuClave").addEventListener("click", (ev) => {
+    const b = ev.target.closest("button[data-s]");
+    if (!b) return;
+    if (b.dataset.s === "borrar") { cerrarMenuClave(); borrarClave(); return; }
+    aplicarSuavizado(b.dataset.s);
+  });
+  $("mcFuerza").addEventListener("input", () => {
+    $("mcFuerzaN").textContent = $("mcFuerza").value + " %";
+    if (ED.ultimoSuave) aplicarSuavizado(ED.ultimoSuave, true);   // ajustar en vivo el último suavizado
+  });
+  document.addEventListener("pointerdown", (ev) => {
+    if (!$("menuClave").hidden && !ev.target.closest("#menuClave") && !ev.target.closest(".rombo")) cerrarMenuClave();
+  });
+  $("bSuavizar").addEventListener("click", () => { if (ED.clave >= 0) aplicarSuavizado("ambos"); });
+  $("bSuavizarTodos").addEventListener("click", () => {
+    const P = propias(ED.sel);
+    for (const { k } of PROPS) for (let i = 0; i < P[k].length; i++) suavizar(k, i, "ambos", +$("mcFuerza").value / 100);
+    estado(`〰 Se suavizaron los ${contarClaves(P)} fotogramas de «${obj(ED.sel).nombre}» (todas sus líneas).`);
+    dibujarProps(); cambiado();
+  });
   $("bMenosClave").addEventListener("click", borrarClave);
   $("bBorrar").addEventListener("click", borrarClave);
-  $("bQuitarElem").addEventListener("click", quitarElemento);
+  $("bQuitarElem").addEventListener("click", () => {
+    const c = ED.capas.find((x) => x.k === ED.sel);
+    if (c && c.oculta) mostrarCapa(ED.sel); else quitarElemento(ED.sel);
+  });
   $("fNueva").addEventListener("change", (ev) => { elegirNueva([...ev.target.files]); ev.target.value = ""; });
   $("bComoElemento").addEventListener("click", () => {
     $("elegirNueva").hidden = true;
@@ -826,16 +1081,25 @@ function conectar() {
     return Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * C.ciclo;
   };
   linea.addEventListener("pointerdown", (ev) => {
-    const rombo = ev.target.closest(".rombo"), carril = ev.target.closest(".carril");
+    const rombo = ev.target.closest(".rombo"), carril = ev.target.closest(".carril"), sub = ev.target.closest(".sub");
+    if (ev.target.closest(".mas")) {
+      ev.preventDefault();
+      marcarAqui(ev.target.closest(".mas").dataset.p);
+      return;
+    }
     if (rombo) {
+      ED.pista = rombo.dataset.p;
       ED.clave = +rombo.dataset.i;
       ED.arrI = ED.clave;
+      ED.arrX = ev.clientX;
+      cerrarMenuClave();
       linea.setPointerCapture(ev.pointerId);
-      irA(claves(ED.sel)[ED.clave].t, true);
+      irA(pista(ED.sel)[ED.clave].t, true);
       dibujarProps(); dibujarLinea();
       ev.preventDefault();
       return;
     }
+    if (sub && sub.dataset.p !== ED.pista) elegirPista(sub.dataset.p);
     if (carril && carril.dataset.id !== ED.sel) seleccionar(carril.dataset.id);
     if (ev.target.closest(".pista") || ev.target.closest("#regla")) {
       ED.scrub = true;
@@ -844,7 +1108,7 @@ function conectar() {
     }
   });
   linea.addEventListener("pointermove", (ev) => {
-    if (ED.arrI != null && !ED.arr) ED.arr = propias(ED.sel)[ED.arrI];
+    if (ED.arrI != null && !ED.arr && Math.abs(ev.clientX - ED.arrX) > 3) ED.arr = propias(ED.sel)[ED.pista][ED.arrI];
     if (ED.arr) {
       ED.arr.t = r3(ev.altKey ? tEn(ev) : Math.round(tEn(ev) * 20) / 20);
       ordenarClaves(ED.arr);
@@ -854,6 +1118,7 @@ function conectar() {
   });
   const soltar = () => {
     if (ED.arr) { ED.arr = null; dibujarProps(); cambiado(); }
+    else if (ED.arrI != null) abrirMenuClave(ED.pista, ED.arrI);
     ED.arrI = null;
     ED.scrub = false;
   };
@@ -863,10 +1128,15 @@ function conectar() {
 
 // ---------------------------------------------------------------- mover y escalar a mano en la vista (como en After Effects)
 // valores que tiene la capa en este momento (lo que realmente se ve, con sus curvas)
-function estadoCapa(el) {
-  const cs = getComputedStyle(el);
-  const m = new DOMMatrix(cs.transform === "none" ? undefined : cs.transform);
-  return { s: r3(Math.hypot(m.a, m.b)), x: r3(m.e), y: r3(m.f), o: r3(+cs.opacity) };
+// (la posición suma lo que mueven los grupos de X y de Y, si el objeto los tiene)
+function estadoCapa(id) {
+  const mat = (el) => {
+    const t = el ? getComputedStyle(el).transform : "none";
+    return new DOMMatrix(t === "none" ? undefined : t);
+  };
+  const el = ED.raiz.getElementById(id), m = mat(el);
+  const gx = mat(ED.raiz.getElementById(id + "-px")), gy = mat(ED.raiz.getElementById(id + "-py"));
+  return { s: r3(Math.hypot(m.a, m.b)), x: r3(m.e + gx.e + gy.e), y: r3(m.f + gx.f + gy.f), o: r3(+getComputedStyle(el).opacity) };
 }
 
 function punto(x, y, ctm) {
@@ -884,22 +1154,64 @@ function pivoteCapa(o, el) {
 
 const modoMano = () => document.querySelector("input[name=modoMano]:checked").value;
 
-function marcar(id, t, v) {
-  const cl = propias(id);
-  let k = cl.find((q) => Math.abs(q.t - t) < 0.03);
-  if (k) Object.assign(k, { s: v.s, x: v.x, y: v.y, o: v.o });
-  else { k = { t, o: v.o, s: v.s, x: v.x, y: v.y, c: "ease-in-out" }; cl.push(k); }
-  ordenarClaves(k);
+// guarda un fotograma en cada propiedad pedida (si ya hay uno en ese momento, lo actualiza)
+function marcar(id, t, v, props) {
+  const P = propias(id);
+  for (const k of props) {
+    const L = P[k];
+    let q = L.find((x) => Math.abs(x.t - t) < 0.03);
+    if (q) q.v = r3(v[k]);
+    else { q = { t, v: r3(v[k]), c: "linear" }; L.push(q); }
+    L.sort((a, b) => a.t - b.t);
+    if (k === ED.pista) ED.clave = L.indexOf(q);
+  }
+  if (!props.includes(ED.pista)) { ED.pista = props[0]; ED.clave = P[ED.pista].findIndex((x) => Math.abs(x.t - t) < 0.03); }
+}
+
+function abrirMenuClave(p, i) {
+  const L = pista(ED.sel, p), k = L[i], m = $("menuClave"), fila = $("carriles").querySelector(`.sub[data-p="${p}"]`);
+  if (!k || !fila) return;
+  ED.pista = p;
+  ED.clave = i;
+  ED.ultimoSuave = null;
+  $("mcTitulo").textContent = `${prop(p).n} · fotograma ${i + 1} · ${seg(k.t)}`;
+  const ll = llegaSuave(L, i), sa = saleSuave(L, i);
+  $("mcEstado").textContent = ll && sa ? "Ya está suavizado." : ll ? "Llega suave; sale a velocidad pareja." : sa ? "Sale suave; llega a velocidad pareja." : "Movimiento a velocidad pareja (lineal).";
+  m.hidden = false;
+  const ancho = $("linea").clientWidth, x = 170 + ((ancho - 170) * pc(k.t)) / 100;
+  m.style.left = Math.max(0, Math.min(ancho - m.offsetWidth, x - 20)) + "px";
+  m.style.top = fila.offsetTop + fila.offsetHeight + 4 + "px";
+}
+
+function cerrarMenuClave() {
+  $("menuClave").hidden = true;
+  ED.ultimoSuave = null;
+}
+
+function aplicarSuavizado(modo, enVivo) {
+  if (ED.clave < 0) return;
+  const i = ED.clave, k = pista(ED.sel)[i];
+  if (!k) return;
+  suavizar(ED.pista, i, modo, +$("mcFuerza").value / 100);
+  ED.ultimoSuave = modo === "lineal" ? null : modo;
+  const txt = { ambos: "suavizado (llega y sale suave)", entrada: "con llegada suave", salida: "con salida suave", lineal: "sin suavizado (lineal)" }[modo];
+  estado(`〰 ${prop(ED.pista).n}: fotograma de los ${seg(k.t)} ${txt}${modo === "lineal" ? "" : `, fuerza ${$("mcFuerza").value} %`}.`);
+  if (!$("menuClave").hidden) {
+    const cl = pista(ED.sel), ll = llegaSuave(cl, i), sa = saleSuave(cl, i);
+    $("mcEstado").textContent = ll && sa ? "Suavizado ✓ (mueve la fuerza para ajustar)" : ll ? "Llega suave ✓" : sa ? "Sale suave ✓" : "Lineal ✓";
+  }
+  dibujarLinea(); dibujarTabla();
+  if (!enVivo || !ED.tSuave) ED.tSuave = setTimeout(() => { ED.tSuave = null; cambiado(); }, enVivo ? 200 : 0);
 }
 
 function borrarClave() {
-  const cl = claves(ED.sel);
+  const cl = pista(ED.sel), n = prop(ED.pista).n;
   if (ED.clave < 0 || ED.clave >= cl.length) { estado("Elige primero un fotograma (clic en un ◆ de la línea de tiempo o en una fila).", true); return; }
-  if (cl.length <= 1) { estado("Tiene que quedar al menos un fotograma.", true); return; }
-  const lista = propias(ED.sel), t = lista[ED.clave].t;
+  if (cl.length <= 1) { estado(`${n}: tiene que quedar al menos un fotograma (con uno solo, el valor queda fijo).`, true); return; }
+  const lista = propias(ED.sel)[ED.pista], t = lista[ED.clave].t;
   lista.splice(ED.clave, 1);
   ED.clave = -1;
-  estado(`Fotograma de los ${seg(t)} borrado.`);
+  estado(`${n}: fotograma de los ${seg(t)} borrado.`);
   dibujarProps(); cambiado();
 }
 
@@ -924,22 +1236,37 @@ function descartarPose() {
   avisoPose(false);
 }
 
-function marcarAqui() {
+// qué propiedades cambió la pose sin guardar
+const cambiosPose = (p) => ["s", "x", "y"].filter((k) => Math.abs(p[k] - p["b" + k]) > (k === "s" ? 1e-4 : 0.01));
+
+// Marca un fotograma. Sin «solo»: con una pose sin guardar, solo en lo que se cambió con el mouse; sin pose, en las 4 propiedades.
+// Con «solo» (el ◆+ de una línea): solo en esa propiedad; si queda algo de la pose sin guardar, se mantiene para marcarlo después.
+function marcarAqui(solo) {
   const el = ED.raiz && ED.raiz.getElementById(ED.sel);
   if (!el) return;
-  let t, v;
-  if (ED.pose && ED.pose.id === ED.sel) {
-    ({ t } = ED.pose);
-    v = { x: ED.pose.x, y: ED.pose.y, s: ED.pose.s, o: ED.pose.o };
-    ED.pose = null;
-    avisoPose(false);
+  let t, v, props;
+  const pose = ED.pose && ED.pose.id === ED.sel ? ED.pose : null;
+  if (pose) {
+    t = pose.t;
+    v = { x: pose.x, y: pose.y, s: pose.s, o: pose.o };
+    props = solo ? [solo] : cambiosPose(pose);
+    if (!props.length) props = PROPS.map((p) => p.k);
+    for (const k of props) {
+      // lo marcado ya es parte de la animación: la pose deja de sumarlo
+      if (k === "x") { pose.px += pose.x - pose.bx; pose.bx = pose.x; }
+      if (k === "y") { pose.py += pose.y - pose.by; pose.by = pose.y; }
+      if (k === "s") pose.bs = pose.s;
+    }
+    if (!cambiosPose(pose).length) { ED.pose = null; avisoPose(false); }
   } else {
     t = r3(tiempoActual());
     irA(t, true);
-    v = estadoCapa(el);
+    v = estadoCapa(ED.sel);
+    props = solo ? [solo] : PROPS.map((p) => p.k);
   }
-  marcar(ED.sel, t, v);
-  estado(`◆ Fotograma marcado a los ${seg(t)} (${obj(ED.sel).nombre}): X ${v.x} · Y ${v.y} · escala ${v.s.toFixed(2)}`);
+  marcar(ED.sel, t, v, props);
+  estado(`◆ Fotograma marcado a los ${seg(t)} (${obj(ED.sel).nombre}): ` + props.map((k) => `${prop(k).n.toLowerCase()} ${prop(k).ver(v[k])}`).join(" · ") +
+    (ED.pose ? " — aún queda parte de la pose sin guardar." : ""));
   dibujarProps(); cambiado();
 }
 
@@ -957,7 +1284,7 @@ function empezarMano(ev, tipo) {
     if (ED.pose && ED.pose.id === o.id) d.p = { ...ED.pose };
     else {
       descartarPose();
-      const v = estadoCapa(el);
+      const v = estadoCapa(o.id);
       let px = o.cx + v.x, py = o.cy + v.y;
       if (!o.anclado) { const b = el.getBBox(); px = b.x + b.width / 2 + v.x; py = b.y + b.height / 2 + v.y; }
       d.p = { id: o.id, t, o: v.o, bx: v.x, by: v.y, bs: v.s, x: v.x, y: v.y, s: v.s, px, py };
@@ -1048,4 +1375,66 @@ function conectarMano() {
   window.addEventListener("pointermove", moverMano);
   window.addEventListener("pointerup", soltarMano);
   window.addEventListener("pointercancel", soltarMano);
+}
+
+// ---------------------------------------------------------------- guardar y cargar una plantilla (lo usa nube.js)
+// Todo lo que se cambió (campos, imágenes, animaciones, capas) en un objeto que se puede guardar como texto.
+// Las imágenes van en WebP (o PNG si el navegador no sabe), a tamaño completo.
+function exportarEstado() {
+  const img = (c) => (c ? (WEBP ? c.toDataURL("image/webp", 0.92) : c.toDataURL("image/png")) : null);
+  const campos = {};
+  document.querySelectorAll(".tarjetas input, .tarjetas select").forEach((el) => {
+    if (el.id && el.id !== "nombre") campos[el.id] = el.type === "checkbox" ? el.checked : el.value;
+  });
+  const est = {};
+  for (const o of OBJETOS) {
+    const e = ED.est[o.id];
+    est[o.id] = { archivo: e.archivo || "", escala: e.escala, dx: e.dx, dy: e.dy, pistas: e.pistas || null,
+      zona: e.zona || null, caja: e.caja || null, seq: e.seq || null,
+      img: e.cuadros ? null : img(e.img), cuadros: e.cuadros ? e.cuadros.map(img) : null };
+  }
+  return {
+    v: 1, ciclo: C.ciclo, nNuevo, campos, est,
+    nuevos: OBJETOS.filter((o) => o.nuevo).map((o) => ({ id: o.id, nombre: o.nombre, secuencia: !!o.secuencia, cx: o.cx, cy: o.cy, orig: ED.orig[o.id] })),
+    capas: ED.capas.map((c) => ({ k: c.k, oculta: !!c.oculta })),
+  };
+}
+
+async function importarEstado(s) {
+  const lienzoDe = async (u) => {
+    if (!u) return null;
+    const im = await cargarImagen(u), c = lienzo(im.naturalWidth, im.naturalHeight);
+    c.getContext("2d").drawImage(im, 0, 0);
+    return c;
+  };
+  for (const [id, v] of Object.entries(s.campos || {})) {
+    const el = $(id);
+    if (!el) continue;
+    if (el.type === "checkbox") el.checked = !!v; else el.value = v;
+    el.dispatchEvent(new Event("change"));
+  }
+  nNuevo = Math.max(nNuevo, s.nNuevo || 0);
+  for (const n of s.nuevos || []) {
+    OBJETOS.push({ id: n.id, nombre: n.nombre, imagen: true, nuevo: true, secuencia: n.secuencia, anclado: true, grupo: n.id + "-ancla", cx: n.cx, cy: n.cy });
+    fijarOrig(n.id, n.orig);
+  }
+  for (const o of OBJETOS) {
+    const g = (s.est || {})[o.id];
+    if (!g) continue;
+    const cuadros = g.cuadros ? await Promise.all(g.cuadros.map(lienzoDe)) : null;
+    ED.est[o.id] = { archivo: g.archivo, escala: g.escala, dx: g.dx, dy: g.dy, pistas: g.pistas, cache: {},
+      img: cuadros ? cuadros[0] : await lienzoDe(g.img), cuadros, cacheC: cuadros ? cuadros.map(() => ({})) : undefined,
+      ...(g.zona ? { zona: g.zona } : {}), ...(g.caja ? { caja: g.caja } : {}), ...(g.seq ? { seq: g.seq } : {}) };
+  }
+  if (s.capas) {
+    const viejas = ED.capas, nuevas = [];
+    for (const { k, oculta } of s.capas) {
+      const c = viejas.find((x) => x.k === k) || (obj(k) ? { k, bloques: [k + "-ajuste"] } : null);
+      if (c) { c.oculta = oculta; nuevas.push(c); }
+    }
+    for (const c of viejas) if (!nuevas.includes(c)) nuevas.push(c);   // capas que la plantilla tenga y lo guardado no
+    ED.capas = nuevas;
+  }
+  dibujarChips();
+  seleccionar(OBJETOS[0].id);
 }

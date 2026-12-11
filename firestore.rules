@@ -1,0 +1,36 @@
+// Reglas de Firestore para SVGneitor 3000 (se pegan en Firebase → Firestore Database → Reglas).
+// Administrador: el mismo correo que va en «admins» de nube-config.js.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function conCorreo() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function esAdmin() {
+      return conCorreo() && request.auth.token.email.lower() in ['rdelvalle@loteria.cl'];
+    }
+    function autorizado() {
+      return esAdmin() || (conCorreo() && exists(/databases/$(database)/documents/acceso/$(request.auth.token.email.lower())));
+    }
+
+    // lista de correos que pueden entrar: cada uno ve solo su ficha; el administrador la maneja
+    match /acceso/{correo} {
+      allow read: if esAdmin() || (conCorreo() && request.auth.token.email.lower() == correo);
+      allow write: if esAdmin();
+    }
+
+    // plantillas compartidas (la ficha y sus partes)
+    match /plantillas/{id} {
+      allow read, write: if autorizado();
+      match /partes/{parte} {
+        allow read, write: if autorizado();
+      }
+    }
+
+    // registro de quién guardó y descargó (solo se agrega; lo lee el administrador)
+    match /registro/{r} {
+      allow create: if autorizado() && request.resource.data.por == request.auth.token.email.lower();
+      allow read: if esAdmin();
+    }
+  }
+}

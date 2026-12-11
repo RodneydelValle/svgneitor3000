@@ -56,9 +56,11 @@ async function iniciar() {
     $("peso").disabled = true;
     $("notaPeso").textContent = "Este navegador no sabe comprimir en WebP: se usa el peso original. Para un archivo liviano abre la página en Chrome o Edge.";
   }
+  if (!(await iniciarNube())) return;   // sin sesión (o sin acceso) no se muestra el editor
   $("cargando").hidden = true;
   $("app").hidden = false;
   iniciarEditor();
+  await abrirPlantillaPedida();
   programar();
 }
 
@@ -289,6 +291,7 @@ function armar(base) {
 }
 
 function programar() {
+  marcarSucio();
   clearTimeout(espera);
   espera = setTimeout(actualizar, 350);
 }
@@ -324,6 +327,7 @@ function descargar() {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([ultimo.svg], { type: "image/svg+xml" }));
   a.download = n;
+  almacen().registrar("descargar", n);
   document.body.appendChild(a);
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);

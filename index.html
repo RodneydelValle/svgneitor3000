@@ -81,7 +81,24 @@
   .carril { border-bottom: 1px solid #1b335c; cursor: pointer; }
   .carril .pista { height: 26px; cursor: ew-resize; }
   .carril.sel { background: #16305a; }
-  .carril.sel .pista { height: 78px; }
+  .carril.sel .pista { height: 26px; }
+  .subs { background: #10264a; border-bottom: 1px solid #2f5590; }
+  .sub { display: grid; grid-template-columns: 170px 1fr; border-top: 1px solid #1d3866; }
+  .sub .eti { padding: 3px 6px 3px 16px; font-size: 12.5px; flex-wrap: nowrap; cursor: pointer; }
+  .sub .eti b { font-weight: 600; white-space: nowrap; }
+  .sub .val { margin-left: auto; font-size: 11.5px; opacity: .75; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .sub .mas { background: #102445; color: var(--amarillo); border: 1px solid #2f5590; border-radius: 6px; padding: 1px 5px; font-size: 11px; font-weight: 700; }
+  .sub .mas:hover { background: var(--amarillo); color: var(--azul); }
+  .sub .pista { height: 38px; cursor: ew-resize; }
+  .sub.act { background: #1a3a6c; }
+  .sub.act .eti b { color: var(--amarillo); }
+  i.c { display: inline-block; width: 14px; flex: none; border-top: 2px solid var(--amarillo); }
+  i.c.cop { border-top: 2px dashed #9fd0ff; } i.c.cx { border-top-color: #5dff9e; } i.c.cy { border-top-color: #d08bff; }
+  .pestanas { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+  .tab { background: #081a35; color: var(--texto); border: 1px solid #2f5590; font-size: 13px; padding: 5px 10px; font-weight: 600; display: inline-flex; gap: 6px; align-items: center; }
+  .tab small { opacity: .7; font-weight: 400; }
+  .tab.act { background: #1a3a6c; border-color: var(--amarillo); color: var(--amarillo); }
+  .datos-arriba { margin: 0 0 16px; }
   .eti { font-size: 13px; padding: 5px 8px; display: flex; flex-wrap: wrap; gap: 3px 6px; align-items: center; }
   .eti em { font-style: normal; font-size: 10.5px; background: #2a4f8a; border-radius: 6px; padding: 1px 5px; }
   .tramo { position: absolute; top: 9px; height: 8px; background: #3d6fbf; border-radius: 4px; opacity: .65; }
@@ -90,11 +107,27 @@
   .rombo { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; background: var(--amarillo);
     transform: rotate(45deg); border: 1px solid #5a4b00; cursor: grab; z-index: 2; }
   .rombo.act { background: #ff4d6d; border-color: #fff; }
+  .rombo.suave { border-radius: 50%; transform: none; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; }
+  .menu-clave { position: absolute; z-index: 5; width: 230px; background: #0c1d3a; border: 1px solid var(--amarillo); border-radius: 10px;
+    padding: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.6); display: flex; flex-direction: column; gap: 6px; font-size: 13px; user-select: none; }
+  .menu-clave[hidden] { display: none; }
+  .menu-clave button { background: #102445; color: var(--texto); border: 1px solid #2f5590; border-radius: 7px; padding: 6px 8px; font-size: 13px; font-weight: 600; text-align: left; }
+  .menu-clave button:hover { background: #1d3b6b; }
+  .menu-clave button.fuerte { background: var(--amarillo); color: var(--azul); border-color: var(--amarillo); text-align: center; font-size: 14px; }
+  .menu-clave button.peligro { color: #ff9aa8; }
+  .mc-estado { font-size: 12px; opacity: .75; }
+  .mc-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .mc-dos button { text-align: center; }
+  .mc-fuerza { display: flex; align-items: center; gap: 6px; margin: 2px 0; font-size: 12.5px; opacity: 1; }
+  .mc-fuerza input { flex: 1; }
   .curva { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .curva polyline, .curva line { fill: none; vector-effect: non-scaling-stroke; }
   .curva .cesc { stroke: var(--amarillo); stroke-width: 2; }
-  .curva .cop { stroke: #9fd0ff; stroke-width: 1.5; stroke-dasharray: 4 3; opacity: .8; }
+  .curva .cop { stroke: #9fd0ff; stroke-width: 1.8; stroke-dasharray: 4 3; }
   .curva .uno { stroke: #fff; stroke-width: 1; opacity: .15; }
+  .curva .cx { stroke: #5dff9e; stroke-width: 1.8; }
+  .curva .cy { stroke: #d08bff; stroke-width: 1.8; }
+  .leyenda span.px { border-top-color: #5dff9e; } .leyenda span.py { border-top-color: #d08bff; }
   .cabezal-zona { position: absolute; top: 0; bottom: 0; left: 170px; right: 0; pointer-events: none; }
   #cabezal { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #ff4d6d; z-index: 3; }
   #cabezal::before { content: ""; position: absolute; top: 0; left: -5px; border: 6px solid transparent; border-top-color: #ff4d6d; }
@@ -129,7 +162,26 @@
   .capas { list-style: none; margin: 0; padding: 0; border: 1px solid #22406f; border-radius: 8px; overflow: hidden; }
   .capa { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-top: 1px solid #1b335c; font-size: 13.5px; cursor: pointer; background: #0c1d3a; }
   .capa:first-child { border-top: 0; }
-  .capa[draggable=true] { cursor: grab; }
+  .capa:not([data-k="fondo-fijo"]) { cursor: grab; }
+  .barra-pl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; background: #0c1d3a; border: 1px solid #22406f; border-radius: 10px; padding: 10px 12px; margin: 0 0 14px; }
+  .barra-pl > label { font-weight: 700; margin: 0; }
+  .barra-pl select { width: auto; min-width: 230px; margin: 0; }
+  .barra-pl button { margin: 0; }
+  .pl-info { font-size: 13px; opacity: .8; }
+  .pl-info.sucio { color: var(--amarillo); opacity: 1; }
+  .pl-modo { margin-left: auto; font-size: 12.5px; opacity: .75; }
+  .pl-nombre, .pl-aviso, .pl-accesos { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .pl-nombre input { width: 320px; margin: 0; }
+  .pl-aviso { background: #3a3200; border-radius: 8px; padding: 8px 10px; }
+  .pl-accesos { display: block; border-top: 1px solid #22406f; padding-top: 10px; }
+  .pl-accesos[hidden], .pl-nombre[hidden], .pl-aviso[hidden] { display: none; }
+  .pl-accesos ul { list-style: none; padding: 0; margin: 8px 0; }
+  .pl-accesos li { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid #1b335c; }
+  .acc-fila { display: flex; gap: 8px; align-items: center; }
+  .acc-fila input { margin: 0; max-width: 320px; }
+  #acceso { max-width: 520px; margin: 40px auto; background: #0c1d3a; border: 1px solid #22406f; border-radius: 12px; padding: 24px; }
+  .acc-msj { min-height: 1.2em; }
+  .acc-msj.error { color: #ff8a8a; }
   .capa .z { min-width: 22px; text-align: center; font-size: 11.5px; font-weight: 700; background: #2a4f8a; border-radius: 5px; padding: 1px 4px; }
   .capa .n { flex: 1; }
   .capa button { background: transparent; border: 1px solid #2f5590; color: var(--texto); border-radius: 6px; padding: 1px 7px; font-size: 11px; }
@@ -138,6 +190,12 @@
   .capa.nueva .n::after { content: " (nuevo)"; font-size: 11px; color: var(--amarillo); }
   .capa.act { background: #3a3200; box-shadow: inset 3px 0 0 var(--amarillo); }
   .capa.sobre { box-shadow: inset 0 2px 0 var(--amarillo); }
+  .capa { touch-action: none; user-select: none; position: relative; }
+  .asa-capa { color: #6d8fc4; cursor: grab; font-size: 14px; line-height: 1; }
+  .capas.ordenando .capa { transition: transform .12s ease; }
+  .capas.ordenando .capa.arrastrando { transition: none; z-index: 2; background: #1d3a66; box-shadow: 0 6px 18px #0009; cursor: grabbing; }
+  .capa.oculta .n { text-decoration: line-through; opacity: .45; }
+  .chip.oculto { text-decoration: line-through; opacity: .55; }
   .candado { font-size: 12px; opacity: .7; }
   .archivo[hidden], .caja[hidden] { display: none; }
   .seq { position: absolute; top: 4px; height: 5px; border-radius: 3px; pointer-events: none;
@@ -156,7 +214,64 @@
 </header>
 <main>
   <div id="cargando">Cargando las letras del monto…</div>
+  <div id="acceso" hidden>
+    <h2>Entrar a SVGneitor 3000</h2>
+    <p>Solo para el equipo de Lotería. No hay contraseña: te llega un enlace al correo.</p>
+    <div class="acc-fila"><input type="email" id="accCorreo" placeholder="tu.nombre@loteria.cl" autocomplete="email">
+      <button type="button" id="accEnviar">Enviarme el enlace</button></div>
+    <p class="acc-msj" id="accMsj"></p>
+    <button type="button" class="sec" id="accSalir" hidden>Entrar con otro correo</button>
+  </div>
   <div id="app" hidden>
+    <div class="barra-pl">
+      <label for="plSelect">Plantilla</label>
+      <select id="plSelect"></select>
+      <button type="button" id="bGuardar">💾 Guardar</button>
+      <button type="button" class="sec" id="bGuardarComo" hidden>Guardar como otra…</button>
+      <button type="button" class="sec" id="bBorrarPl" hidden title="Borrar esta plantilla para todos">🗑</button>
+      <span class="pl-info" id="plInfo"></span>
+      <span class="pl-modo" id="plModo"></span>
+      <button type="button" class="sec" id="bAccesos" hidden>👥 Accesos</button>
+      <button type="button" class="sec" id="bSalir" hidden>Salir</button>
+      <div class="pl-nombre" id="plNombreCaja" hidden>
+        <label for="plNombre">Nombre de la plantilla</label>
+        <input type="text" id="plNombre" maxlength="60" placeholder="Ej.: Kino Navidad auto rojo">
+        <button type="button" id="plNombreOk">Guardar</button><button type="button" class="sec" id="plNombreNo">Cancelar</button>
+      </div>
+      <div class="pl-aviso" id="plAviso" hidden><span id="plAvisoTxt"></span>
+        <button type="button" id="plAvisoCargar">Cargar sus cambios (pierdes los tuyos sin guardar)</button></div>
+      <div class="pl-accesos" id="panelAccesos" hidden>
+        <h3>Quién puede entrar</h3>
+        <div class="acc-fila"><input type="email" id="accNuevo" placeholder="compañero@loteria.cl"><button type="button" id="accAgregar">＋ Dar acceso</button></div>
+        <ul id="accLista"></ul>
+        <div class="nota">Los administradores (en nube-config.js) siempre pueden entrar. Al quitar a alguien, deja de poder abrir o guardar al tiro.</div>
+      </div>
+    </div>
+    <div class="tarjetas datos-arriba">
+      <section>
+        <h2><i>1</i> Monto del pozo</h2>
+        <label for="monto">Monto (en millones)</label>
+        <input type="text" id="monto" value="$6.600" inputmode="numeric" autocomplete="off">
+        <div class="nota">Escribe solo los números; el «$» y los puntos de miles se ponen solos. Mismo estilo que MONTO.psd.</div>
+        <details>
+          <summary>Ajustes de tamaño</summary>
+          <div class="fila">
+            <div><label for="ajAlto">Alto (× el original)</label><input type="number" id="ajAlto" value="1" step="0.05" min="0.5" max="1.5"></div>
+            <div><label for="ajAncho">Ancho máximo (×)</label><input type="number" id="ajAncho" value="1.35" step="0.05" min="0.8" max="2"></div>
+          </div>
+          <div class="nota">Si el monto es muy largo se achica para no pasar del ancho máximo.</div>
+        </details>
+      </section>
+
+      <section>
+        <h2><i>2</i> Datos del sorteo</h2>
+        <label for="datos">Texto de la barra roja</label>
+        <input type="text" id="datos" value="11 de Diciembre 2026 - Sorteo N° 3317" autocomplete="off">
+        <div class="nota">Misma letra y barra que datos_sorteo.psd. Si el texto es largo, se achica solo.</div>
+        <div style="margin-top:12px"><button class="sec" id="bOriginal" type="button">Volver a los datos originales</button></div>
+      </section>
+    </div>
+
     <div class="vista"><div id="vista" role="img" aria-label="Vista previa del banner"></div><div id="marco" hidden><i class="asa nw"></i><i class="asa ne"></i><i class="asa sw"></i><i class="asa se"></i></div><div id="anclaje" hidden></div></div>
     <div id="estado" class="estado"></div>
 
@@ -167,7 +282,8 @@
         <button class="sec" id="bInicio" type="button" title="Volver al inicio">⏮</button>
         <button class="sec" id="bPlay" type="button" title="Reproducir / pausar (barra espaciadora)">⏸</button>
         <span class="reloj" id="tiempo">0,00 s</span>
-        <button class="sec" id="bMarcar" type="button" title="Guarda la posición, escala y opacidad que tiene el objeto en este momento">◆ Marcar fotograma</button>
+        <button class="sec" id="bMarcar" type="button" title="Guarda lo que cambiaste con el mouse (o, si no hay cambios, las 4 propiedades) en el tiempo actual">◆ Marcar fotograma</button>
+        <button class="sec" id="bSuavizar" type="button" disabled title="Llega y sale suave del fotograma elegido (como el Easy Ease de After)">〰 Suavizar</button>
         <button class="sec" id="bBorrar" type="button" disabled title="Borra el fotograma elegido (tecla Supr)">✕ Borrar fotograma</button>
         <span class="total">Duración total de la animación: <b id="cicloTotal">…</b> (se repite en bucle)</span>
       </div>
@@ -180,8 +296,17 @@
         <div class="regla-fila"><div class="eti" style="opacity:.6">Tiempo (s)</div><div class="pista" id="regla"></div></div>
         <div id="carriles"></div>
         <div class="cabezal-zona"><div id="cabezal"></div></div>
+        <div class="menu-clave" id="menuClave" hidden>
+          <b id="mcTitulo"></b>
+          <div class="mc-estado" id="mcEstado"></div>
+          <button type="button" class="fuerte" data-s="ambos">〰 Suavizar</button>
+          <div class="mc-dos"><button type="button" data-s="entrada">Solo al llegar</button><button type="button" data-s="salida">Solo al salir</button></div>
+          <label class="mc-fuerza">Fuerza <input type="range" id="mcFuerza" min="10" max="90" step="1" value="50"> <span id="mcFuerzaN">50 %</span></label>
+          <button type="button" data-s="lineal">／ Quitar suavizado</button>
+          <button type="button" data-s="borrar" class="peligro">✕ Borrar fotograma</button>
+        </div>
       </div>
-      <div class="leyenda">Objeto elegido: <span></span>escala <span class="op"></span>opacidad · ◆ fotogramas (arrástralos para cambiar su tiempo; Alt = sin imán) · la barra azul es cuando se ve. Haz clic en la regla o en una pista para ir a ese momento.</div>
+      <div class="leyenda">Cada propiedad tiene su propia línea: <span></span>escala <span class="op"></span>opacidad <span class="px"></span>posición X <span class="py"></span>posición Y · ◆ fotogramas (clic = suavizar o borrar; arrástralos para cambiar su tiempo; Alt = sin imán; ● = suavizado) · <b>◆+</b> marca solo esa propiedad en el tiempo actual · la barra azul es cuando se ve. Haz clic en la regla o en una línea para ir a ese momento.</div>
 
       <div class="fila-chips">
         <div class="chips" id="objChips"></div>
@@ -261,53 +386,30 @@
           <ol class="capas" id="listaCapas"></ol>
           <div class="botones">
             <button class="sec" id="bAlFrente" type="button">⤒ Al frente</button>
-            <button class="sec" id="bSubir" type="button">▲ Subir</button>
-            <button class="sec" id="bBajar" type="button">▼ Bajar</button>
             <button class="sec" id="bAlFondo" type="button">⤓ Atrás de todo</button>
           </div>
-          <div class="nota">Arrastra las filas o usa las flechas. En gris, partes fijas de la plantilla: no se editan, pero sí cambian de orden.</div>
+          <div class="nota">Arrastra una fila (desde ⠿) arriba o abajo de otra para cambiar el orden. 👁 / Supr la saca del banner; 🚫 la vuelve a poner; Ctrl+Z deshace. En gris, partes fijas de la plantilla.</div>
         </div>
 
         <div class="caja tabla-caja">
           <h3>Fotogramas · <span id="modoAnim" style="color:var(--texto);font-weight:400"></span></h3>
+          <div class="pestanas" id="tabPistas"></div>
           <div class="tabla-scroll"><table>
-            <thead><tr><th>#</th><th>Tiempo (s)</th><th>Escala</th><th>Opacidad (0-1)</th><th>X</th><th>Y</th><th>Curva hasta el siguiente</th></tr></thead>
+            <thead><tr><th>#</th><th>Tiempo (s)</th><th id="thValor">Valor</th><th>Curva hasta el siguiente</th></tr></thead>
             <tbody id="tablaClaves"></tbody>
           </table></div>
           <div class="botones">
             <button class="sec" id="bMasClave" type="button">◆ Marcar fotograma en el cabezal</button>
             <button class="sec" id="bMenosClave" type="button">✕ Quitar fotograma elegido</button>
+            <button class="sec" id="bSuavizarTodos" type="button">〰 Suavizar todos</button>
             <button class="sec" id="bAnimOriginal" type="button">Volver a la animación original</button>
           </div>
-          <div class="nota">Cada fila es un momento clave: el objeto pasa suavemente de una fila a la siguiente. Escala 1 = tamaño normal; opacidad 0 = invisible.</div>
+          <div class="nota">Elige la propiedad en las pestañas. Cada fila es un momento clave de esa propiedad: pasa de una fila a la siguiente según su curva. Escala 1 = tamaño normal; opacidad 0 = invisible.</div>
         </div>
       </div>
     </section>
 
     <div class="tarjetas">
-      <section>
-        <h2><i>1</i> Monto del pozo</h2>
-        <label for="monto">Monto (en millones)</label>
-        <input type="text" id="monto" value="$6.600" inputmode="numeric" autocomplete="off">
-        <div class="nota">Escribe solo los números; el «$» y los puntos de miles se ponen solos. Mismo estilo que MONTO.psd.</div>
-        <details>
-          <summary>Ajustes de tamaño</summary>
-          <div class="fila">
-            <div><label for="ajAlto">Alto (× el original)</label><input type="number" id="ajAlto" value="1" step="0.05" min="0.5" max="1.5"></div>
-            <div><label for="ajAncho">Ancho máximo (×)</label><input type="number" id="ajAncho" value="1.35" step="0.05" min="0.8" max="2"></div>
-          </div>
-          <div class="nota">Si el monto es muy largo se achica para no pasar del ancho máximo.</div>
-        </details>
-      </section>
-
-      <section>
-        <h2><i>2</i> Datos del sorteo</h2>
-        <label for="datos">Texto de la barra roja</label>
-        <input type="text" id="datos" value="11 de Diciembre 2026 - Sorteo N° 3317" autocomplete="off">
-        <div class="nota">Misma letra y barra que datos_sorteo.psd. Si el texto es largo, se achica solo.</div>
-        <div style="margin-top:12px"><button class="sec" id="bOriginal" type="button">Volver a los datos originales</button></div>
-      </section>
-
       <section>
         <h2><i>3</i> Brillo sobre el monto</h2>
         <div class="chk"><input type="checkbox" id="brActivo" checked> <span>Pasar un brillo sobre las letras</span></div>
@@ -356,6 +458,8 @@
     </div>
   </div>
 </main>
+<script src="nube-config.js"></script>
+<script src="nube.js"></script>
 <script src="app.js"></script>
 <script src="editor.js"></script>
 </body>

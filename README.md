@@ -18,11 +18,15 @@ Todo se arma en el navegador; no se sube nada a ningún servidor y no hace falta
 
 - **Línea de tiempo**: muestra la duración total (8,8 s, en bucle), cuándo se ve cada objeto y sus fotogramas ◆. Clic en la regla para ir a un momento; ▶/⏸ o barra espaciadora para reproducir.
 - **Mover y escalar a mano**: haz clic en un objeto de la vista y arrástralo; las esquinas del marco lo escalan (Shift = en línea recta). Con «prepara un fotograma» la pose queda sin guardar hasta pulsar **◆ Marcar fotograma** (Esc la descarta); con «mueve el objeto en toda la animación» cambia su lugar y tamaño base.
-- **Fotogramas**: se editan en la tabla (tiempo, escala, opacidad, X, Y, curva), se arrastran en la línea de tiempo y se borran con **✕ Borrar fotograma** o la tecla Supr.
+- **Una línea por propiedad**: el objeto elegido muestra 4 líneas (Escala, Opacidad, Posición X y Posición Y), cada una con sus propios fotogramas y su curva. **◆+** marca solo esa propiedad en el tiempo actual; **◆ Marcar fotograma** guarda lo que cambiaste con el mouse (o las 4 si no hay cambios).
+- **Fotogramas**: se editan en la tabla (con una pestaña por propiedad: tiempo, valor y curva), se arrastran en la línea de tiempo y se borran con **✕ Borrar fotograma** o la tecla Supr.
+- **〰 Suavizar** (como el Easy Ease de After): clic en un ◆ → llega y sale suave, solo al llegar o solo al salir, con fuerza ajustable; **Suavizar todos** suaviza todas las líneas del objeto.
 - **Animación automática**: pop-up, pop-up + latidos, sube con rebote, zoom suave, latido continuo, aparecer o fijo, con su inicio, duración y rebote.
 - **Cambiar imagen**: cada objeto (botón Jugar, millones, auto, regalos, fondo) puede llevar una imagen nueva, que se ajusta sola al tamaño del original.
 - **🖼️ Imagen nueva**: agrega un elemento nuevo o cambia el fondo. Si eliges varias imágenes a la vez, entran como **secuencia de cuadros** (por ejemplo una explosión), ordenadas por nombre, con cuadros por segundo, inicio, una vez o en bucle, y la opción de usar 1 de cada 2 o 3 cuadros para alivianar.
-- **Capas**: el orden en que se ven (la de arriba, por delante). Se cambia arrastrando o con las flechas; también se pueden reordenar las partes fijas de la plantilla. El fondo queda siempre atrás.
+- **Capas**: el orden en que se ven (la de arriba, por delante). Se cambia arrastrando una fila sobre otra; también se pueden reordenar las partes fijas de la plantilla. El fondo queda siempre atrás.
+- **Eliminar (Supr)**: borra lo último que tocaste. Si fue un fotograma ◆, borra el fotograma; si fue un elemento (en la vista, los botones de objetos o Capas), lo saca del banner. Los elementos agregados se quitan; las partes de la plantilla quedan en Capas con 🚫 para volver a ponerlas. **Ctrl+Z** deshace.
+- **Plantillas y 💾 Guardar**: la **Base** (el banner original) nunca cambia. Con «Guardar como plantilla nueva» todo lo hecho (monto, datos, brillo, imágenes, elementos, animaciones y capas) queda guardado con un nombre; quien la abra después ve esos cambios, y «Guardar» los actualiza. Si otra persona guardó mientras la tenías abierta, la página avisa antes de pisar sus cambios.
 
 ## Cómo está hecho
 
@@ -31,6 +35,7 @@ Todo se arma en el navegador; no se sube nada a ningún servidor y no hace falta
 - `datos/plantilla.svg`: el banner con marcas donde van el monto, la barra y el brillo.
 - `datos/config.json`: medidas y posiciones.
 - `editor.js`: objetos, capas, fotogramas y línea de tiempo.
+- `nube.js` + `nube-config.js`: plantillas guardadas. Con `SVGN_NUBE = null` se guardan solo en el navegador (IndexedDB); con la configuración de Firebase se comparten (Firestore, en partes de 900 KB) y se entra con un enlace al correo de Lotería, solo los correos autorizados (panel 👥 Accesos). Reglas en `firestore.rules`.
 - `img/banner_animado.webm` / `.mp4`: la animación de la cabecera (1280×720, en loop).
 
 Estos archivos se generan con `web/construir_web.py` del kit privado (necesita Photoshop y los PSD). Si cambian los PSD o el banner, se vuelve a generar y se sube aquí.
