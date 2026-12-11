@@ -133,6 +133,13 @@ async function iniciarSesion(cfg) {
   NB.fb = await cargarFirebase(cfg);
   const { AU, auth, F, db } = NB.fb;
   await AU.setPersistence(auth, AU.browserLocalPersistence);
+  // página abierta: entra sola (sesión anónima, sin pedir nada); las reglas solo exigen esa sesión
+  if (cfg.abierto) {
+    await AU.signInAnonymously(auth);
+    NB.yo = "equipo";
+    NB.admin = false;
+    return true;
+  }
   // volver desde el enlace del correo
   if (AU.isSignInWithEmailLink(auth, location.href)) {
     let correo = localStorage.getItem("svgn_correo");
@@ -224,14 +231,15 @@ function pintarBarra() {
   s.value = NB.id;
   const m = NB.lista.find((p) => p.id === NB.id);
   $("plInfo").textContent = (NB.id
-    ? m ? `Guardada por ${quien(m.por)} · ${hora(m.en)}` : ""
+    ? m ? `Guardada${m.por && m.por !== "equipo" ? " por " + quien(m.por) : ""} · ${hora(m.en)}` : ""
     : "Para guardar cambios, guárdalos como plantilla nueva.") + (NB.sucio ? " · ● cambios sin guardar" : "");
   $("plInfo").classList.toggle("sucio", NB.sucio);
   $("bGuardar").textContent = NB.id ? "💾 Guardar" : "💾 Guardar como plantilla nueva";
   $("bGuardarComo").hidden = !NB.id;
   $("bBorrarPl").hidden = !NB.id;
-  $("plModo").textContent = NB.modo === "nube" ? `☁ Compartida · ${NB.yo}` : "💻 Solo en este computador (falta conectar la base compartida)";
-  $("bSalir").hidden = NB.modo !== "nube";
+  $("plModo").textContent = NB.modo === "nube" ? (window.SVGN_NUBE.abierto ? "☁ Compartida con todo el equipo" : `☁ Compartida · ${NB.yo}`)
+    : "💻 Solo en este computador (falta conectar la base compartida)";
+  $("bSalir").hidden = NB.modo !== "nube" || !!window.SVGN_NUBE.abierto;
 }
 
 function irAPlantilla(id) {
@@ -328,7 +336,7 @@ async function iniciarNube() {
     if (!confirm(`¿Borrar la plantilla «${NB.nombre}» para todos? Esto no se puede deshacer.`)) return;
     await almacen().borrar(NB.id);
     NB.sucio = false;
-    irAPlantilla("");
+    location.replace(location.pathname);   // vuelve a la base
   };
   $("plAvisoCargar").onclick = () => { NB.sucio = false; location.reload(); };
   window.addEventListener("beforeunload", (ev) => { if (NB.sucio) { ev.preventDefault(); ev.returnValue = ""; } });

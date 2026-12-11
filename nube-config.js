@@ -12,5 +12,6 @@ window.SVGN_NUBE = {
     messagingSenderId: "206626778941",
     appId: "1:206626778941:web:4c7b3623b774b19a59df54",
   },
+  abierto: true,   // sin inicio de sesión: la página entra sola. Con false vuelve a pedir el correo de Lotería.
   admins: ["rdelvalle@loteria.cl"],
 };
