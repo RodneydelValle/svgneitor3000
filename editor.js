@@ -389,12 +389,17 @@ function moverCapa(k, a) {
   dibujarCapas(); dibujarLinea(); programar();
 }
 
+// en un banner en blanco, las partes de la plantilla Kino (ocultas) no se muestran en la lista ni en los botones
+const listada = (c) => !(ED.blanco && c.oculta && c.k !== "fondo-fijo" && !(obj(c.k) && obj(c.k).nuevo));
+
 function dibujarCapas() {
   const L = ED.capas;
   $("listaCapas").innerHTML = L.map((c, i) => {
+    if (!listada(c)) return "";
     const fondo = c.k === "fondo-fijo";
     return `<li class="capa${c.k === ED.capaSel ? " act" : ""}${c.plantilla ? " plantilla" : ""}${obj(c.k) && obj(c.k).nuevo ? " nueva" : ""}${c.oculta ? " oculta" : ""}" ` +
-      `data-k="${c.k}">${fondo ? "" : `<span class="asa-capa" title="Arrastra para cambiar el orden">⠿</span>`}<span class="z">${i + 1}</span><span class="n">${xml(nombreCapa(c))}</span>` +
+      `data-k="${c.k}">${fondo ? "" : `<span class="asa-capa" title="Arrastra para cambiar el orden">⠿</span>`}<span class="z">${L.slice(0, i + 1).filter(listada).length}</span>` +
+      `<span class="n">${xml(nombreCapa(c))}${fondo && c.oculta ? " (vacío: carga una imagen como fondo)" : ""}</span>` +
       (fondo ? `<span class="candado" title="El fondo queda siempre atrás">🔒</span>`
         : `<button type="button" data-ver="1" title="${c.oculta ? "Volver a ponerla en el banner" : "Sacarla del banner (como Supr)"}">${c.oculta ? "🚫" : "👁"}</button>`) + `</li>`;
   }).reverse().join("");
@@ -442,7 +447,9 @@ function conectarCapas() {
     if (a.ti === undefined || a.ti === a.di) { dibujarCapas(); return; }
     const orden = a.items.map((x) => x.dataset.k);
     orden.splice(a.ti, 0, orden.splice(a.di, 1)[0]);
-    ED.capas = orden.reverse().map((k) => ED.capas.find((c) => c.k === k));
+    const sinLista = ED.capas.filter((c) => !orden.includes(c.k));   // ocultas que no se listan: quedan atrás
+    ED.capas = [...sinLista, ...orden.reverse().map((k) => ED.capas.find((c) => c.k === k))];
+    if (ED.capas.some((c) => c.k === "fondo-fijo")) ED.capas = [ED.capas.find((c) => c.k === "fondo-fijo"), ...ED.capas.filter((c) => c.k !== "fondo-fijo")];
     const j = zDe(a.k), L = ED.capas, min = L[0].k === "fondo-fijo" ? 1 : 0;
     estado(`«${nombreCapa(L[j])}» ahora es la capa ${j + 1} de ${L.length} (${j === L.length - 1 ? "al frente" : j === min ? "lo más atrás" : "en medio"}).`);
     dibujarCapas(); cambiado();
@@ -669,7 +676,7 @@ function quitarElemento(k = ED.sel) {
     delete ED.est[k]; delete ED.orig[k]; delete ED.origP[k];
     ED.capas = ED.capas.filter((x) => x !== c);
     dibujarChips();
-    if (ED.sel === k) seleccionar(OBJETOS[0].id); else dibujarCapas();
+    if (ED.sel === k) seleccionar(primeroVisible()); else dibujarCapas();
   } else {
     if (c.oculta) return;
     ED.deshacer.push({ tipo: "ocultar", k });
@@ -701,9 +708,17 @@ function deshacer() {
   cambiado();
 }
 
+// tarjetas de monto, datos del sorteo y brillo: solo sirven con la plantilla Kino
+function tarjetasKino() {
+  document.querySelector(".datos-arriba").hidden = !!ED.blanco;
+  const br = $("brActivo").closest("section");
+  if (br) br.hidden = !!ED.blanco;
+}
+
 function dibujarChips() {
+  tarjetasKino();
   const oculta = (id) => (ED.capas.find((c) => c.k === id) || {}).oculta;
-  $("objChips").innerHTML = OBJETOS.map((o) =>
+  $("objChips").innerHTML = OBJETOS.filter((o) => listada(ED.capas.find((c) => c.k === o.id) || {})).map((o) =>
     `<button type="button" class="chip${o.nuevo ? " nuevo" : ""}${oculta(o.id) ? " oculto" : ""}" data-id="${o.id}"` +
     `${oculta(o.id) ? ' title="Eliminado del banner (🚫 en Capas para volver a ponerlo)"' : ""}>${xml(o.nombre)}</button>`).join("");
   document.querySelectorAll("#objChips .chip").forEach((b) => b.classList.toggle("act", b.dataset.id === ED.sel));
@@ -1068,6 +1083,8 @@ function conectar() {
   $("bComoFondo").addEventListener("click", () => {
     $("elegirNueva").hidden = true;
     Object.assign(ED.est["fondo-fijo"], { img: ED.nueva.img, archivo: ED.nueva.archivo, cache: {}, zona: null });
+    const cf = ED.capas.find((c) => c.k === "fondo-fijo");
+    if (cf) cf.oculta = false;
     seleccionar("fondo-fijo");
     estado("Fondo cambiado. Para volver al de la plantilla elige «Fondo» y pulsa «Volver a la original».");
     programar();
@@ -1394,7 +1411,7 @@ function exportarEstado() {
       img: e.cuadros ? null : img(e.img), cuadros: e.cuadros ? e.cuadros.map(img) : null };
   }
   return {
-    v: 1, ciclo: C.ciclo, nNuevo, campos, est,
+    v: 1, ciclo: C.ciclo, nNuevo, campos, est, blanco: !!ED.blanco,
     nuevos: OBJETOS.filter((o) => o.nuevo).map((o) => ({ id: o.id, nombre: o.nombre, secuencia: !!o.secuencia, cx: o.cx, cy: o.cy, orig: ED.orig[o.id] })),
     capas: ED.capas.map((c) => ({ k: c.k, oculta: !!c.oculta })),
   };
@@ -1435,6 +1452,18 @@ async function importarEstado(s) {
     for (const c of viejas) if (!nuevas.includes(c)) nuevas.push(c);   // capas que la plantilla tenga y lo guardado no
     ED.capas = nuevas;
   }
+  ED.blanco = !!s.blanco;
   dibujarChips();
-  seleccionar(OBJETOS[0].id);
+  seleccionar(primeroVisible());
+}
+
+const primeroVisible = () => (OBJETOS.find((o) => listada(ED.capas.find((c) => c.k === o.id) || {}) && o.id !== "fondo-fijo") || obj("fondo-fijo") || OBJETOS[0]).id;
+
+// banner nuevo en blanco: se ocultan todas las partes de la plantilla Kino (también el fondo)
+function dejarEnBlanco() {
+  ED.blanco = true;
+  for (const c of ED.capas) c.oculta = true;
+  ED.deshacer = [];
+  dibujarChips();
+  seleccionar(primeroVisible());
 }

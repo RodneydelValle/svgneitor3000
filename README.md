@@ -27,6 +27,7 @@ Todo se arma en el navegador; no se sube nada a ningún servidor y no hace falta
 - **Capas**: el orden en que se ven (la de arriba, por delante). Se cambia arrastrando una fila sobre otra; también se pueden reordenar las partes fijas de la plantilla. El fondo queda siempre atrás.
 - **Eliminar (Supr)**: borra lo último que tocaste. Si fue un fotograma ◆, borra el fotograma; si fue un elemento (en la vista, los botones de objetos o Capas), lo saca del banner. Los elementos agregados se quitan; las partes de la plantilla quedan en Capas con 🚫 para volver a ponerlas. **Ctrl+Z** deshace.
 - **Plantillas y 💾 Guardar**: la **Base** (el banner original) nunca cambia. Con «Guardar como plantilla nueva» todo lo hecho (monto, datos, brillo, imágenes, elementos, animaciones y capas) queda guardado con un nombre; quien la abra después ve esos cambios, y «Guardar» los actualiza. Si otra persona guardó mientras la tenías abierta, la página avisa antes de pisar sus cambios.
+- **➕ Banner nuevo**: pide un nombre y crea un banner **en blanco** (sin fondo ni partes del Kino), guardado al tiro para todos. Se arma con «🖼️ Imagen nueva» (como elemento o como fondo) y se guarda con 💾.
 
 ## Cómo está hecho
 

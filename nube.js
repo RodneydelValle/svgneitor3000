@@ -250,8 +250,9 @@ function irAPlantilla(id) {
   location.href = u.toString();
 }
 
-function pedirNombre(sugerido) {
+function pedirNombre(sugerido, titulo) {
   return new Promise((ok) => {
+    $("plNombreTit").textContent = titulo || "Nombre de la plantilla";
     $("plNombre").value = sugerido || "";
     $("plNombreCaja").hidden = false;
     $("plNombre").focus();
@@ -263,9 +264,22 @@ function pedirNombre(sugerido) {
   });
 }
 
-async function guardar(como) {
-  let id = como ? "" : NB.id, nombre = NB.nombre;
-  if (!id) {
+// ➕ Banner nuevo: pide el nombre y abre la página en blanco, que se guarda sola con ese nombre
+async function bannerNuevo() {
+  const nombre = await pedirNombre("", "Nombre del banner nuevo");
+  if (!nombre) return;
+  if (NB.lista.some((p) => p.nombre.toLowerCase() === nombre.toLowerCase())) { estado(`Ya hay una plantilla «${nombre}». Usa otro nombre.`, true); return; }
+  if (NB.sucio && !confirm("Tienes cambios sin guardar en este banner. ¿Crear el nuevo igual y perderlos?")) return;
+  NB.sucio = false;
+  const u = new URL(location.href);
+  u.searchParams.delete("p");
+  u.searchParams.set("nuevo", nombre);
+  location.href = u.toString();
+}
+
+async function guardar(como, nombreDado) {
+  let id = como ? "" : NB.id, nombre = nombreDado || NB.nombre;
+  if (!id && !nombreDado) {
     nombre = await pedirNombre(como ? NB.nombre + " (copia)" : "");
     if (!nombre) return;
     if (NB.lista.some((p) => p.nombre.toLowerCase() === nombre.toLowerCase())) { estado(`Ya hay una plantilla «${nombre}». Usa otro nombre.`, true); return; }
@@ -332,6 +346,7 @@ async function iniciarNube() {
   $("plSelect").onchange = () => irAPlantilla($("plSelect").value);
   $("bGuardar").onclick = () => guardar(false);
   $("bGuardarComo").onclick = () => guardar(true);
+  $("bNuevo").onclick = bannerNuevo;
   $("bBorrarPl").onclick = async () => {
     if (!confirm(`¿Borrar la plantilla «${NB.nombre}» para todos? Esto no se puede deshacer.`)) return;
     await almacen().borrar(NB.id);
@@ -345,8 +360,16 @@ async function iniciarNube() {
 
 // después de iniciarEditor: abre la plantilla pedida en la dirección (?p=…)
 async function abrirPlantillaPedida() {
-  const id = new URLSearchParams(location.search).get("p");
-  if (id) {
+  const q = new URLSearchParams(location.search), id = q.get("p"), nuevo = q.get("nuevo");
+  if (nuevo && !id) {
+    dejarEnBlanco();
+    pintarBarra();
+    const u = new URL(location.href);
+    u.searchParams.delete("nuevo");
+    history.replaceState(null, "", u);
+    await guardar(true, nuevo.slice(0, 60));
+    if (NB.id) estado(`✓ Banner nuevo «${NB.nombre}» creado en blanco y guardado. Empieza con «🖼️ Imagen nueva» (elemento o fondo).`);
+  } else if (id) {
     try {
       estado("Abriendo la plantilla…");
       const { meta, datos } = await almacen().cargar(id);

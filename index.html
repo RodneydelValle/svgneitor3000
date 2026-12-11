@@ -99,6 +99,7 @@
   .tab small { opacity: .7; font-weight: 400; }
   .tab.act { background: #1a3a6c; border-color: var(--amarillo); color: var(--amarillo); }
   .datos-arriba { margin: 0 0 16px; }
+  .tarjetas[hidden], .tarjetas section[hidden] { display: none !important; }
   .eti { font-size: 13px; padding: 5px 8px; display: flex; flex-wrap: wrap; gap: 3px 6px; align-items: center; }
   .eti em { font-style: normal; font-size: 10.5px; background: #2a4f8a; border-radius: 6px; padding: 1px 5px; }
   .tramo { position: absolute; top: 9px; height: 8px; background: #3d6fbf; border-radius: 4px; opacity: .65; }
@@ -226,6 +227,7 @@
     <div class="barra-pl">
       <label for="plSelect">Plantilla</label>
       <select id="plSelect"></select>
+      <button type="button" class="sec" id="bNuevo">➕ Banner nuevo</button>
       <button type="button" id="bGuardar">💾 Guardar</button>
       <button type="button" class="sec" id="bGuardarComo" hidden>Guardar como otra…</button>
       <button type="button" class="sec" id="bBorrarPl" hidden title="Borrar esta plantilla para todos">🗑</button>
@@ -234,7 +236,7 @@
       <button type="button" class="sec" id="bAccesos" hidden>👥 Accesos</button>
       <button type="button" class="sec" id="bSalir" hidden>Salir</button>
       <div class="pl-nombre" id="plNombreCaja" hidden>
-        <label for="plNombre">Nombre de la plantilla</label>
+        <label for="plNombre" id="plNombreTit">Nombre de la plantilla</label>
         <input type="text" id="plNombre" maxlength="60" placeholder="Ej.: Kino Navidad auto rojo">
         <button type="button" id="plNombreOk">Guardar</button><button type="button" class="sec" id="plNombreNo">Cancelar</button>
       </div>
