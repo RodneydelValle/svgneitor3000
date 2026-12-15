@@ -8,6 +8,7 @@ const OBJETOS = [
   { id: "millones", nombre: "Millones", imagen: true },
   { id: "auto", nombre: "Auto", imagen: true },
   { id: "regalos-derecha", nombre: "Regalos", imagen: true },
+  { id: "logo", nombre: "Logo", imagen: true },
   { id: "fondo-fijo", nombre: "Fondo", imagen: true, fondo: true },
 ];
 let nNuevo = 0;
@@ -1449,7 +1450,14 @@ async function importarEstado(s) {
       const c = viejas.find((x) => x.k === k) || (obj(k) ? { k, bloques: [k + "-ajuste"] } : null);
       if (c) { c.oculta = oculta; nuevas.push(c); }
     }
-    for (const c of viejas) if (!nuevas.includes(c)) nuevas.push(c);   // capas que la plantilla tenga y lo guardado no
+    // capas que la plantilla tenga y lo guardado no (ej. el Logo, que antes venía dentro del fondo):
+    // quedan ocultas si lo guardado era un banner en blanco o tenía otro fondo
+    const fondoPropio = !!(((s.est || {})["fondo-fijo"] || {}).img);
+    viejas.forEach((c, i) => {
+      if (nuevas.includes(c)) return;
+      if (s.blanco || fondoPropio) c.oculta = true;
+      nuevas.splice(i ? nuevas.indexOf(viejas[i - 1]) + 1 : 0, 0, c);   // en su lugar de la plantilla (el Logo, sobre el fondo)
+    });
     ED.capas = nuevas;
   }
   ED.blanco = !!s.blanco;
