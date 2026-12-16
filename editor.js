@@ -696,10 +696,70 @@ function mostrarCapa(k) {
   dibujarChips(); dibujarCapas(); cambiado();
 }
 
+// Copiar y pegar fotogramas (Ctrl+C / Ctrl+V), como en After Effects:
+// - con un fotograma elegido (◆ o fila de la tabla) se copia ese fotograma (su propiedad, valor y curva);
+// - sin fotograma elegido se copia la pose del objeto en el tiempo del cabezal (sus 4 propiedades).
+// Se pega en el tiempo del cabezal, en el objeto elegido (puede ser otro); si ya hay un fotograma ahí, se reemplaza.
+function copiarClaves() {
+  const o = obj(ED.sel);
+  if (!o) return;
+  const L = pista(ED.sel);
+  if (ED.foco === "clave" && ED.clave >= 0 && L[ED.clave]) {
+    const q = L[ED.clave];
+    ED.copia = { claves: [{ k: ED.pista, v: q.v, c: q.c }], de: o.nombre };
+    estado(`📋 Copiado: ${prop(ED.pista).n.toLowerCase()} ${prop(ED.pista).ver(q.v)} (fotograma de los ${seg(q.t)} de «${o.nombre}»). ` +
+      "Mueve el cabezal (o elige otro objeto) y pulsa Ctrl+V.");
+  } else {
+    const t = r3(tiempoActual()), P = pistas(ED.sel);
+    ED.copia = { claves: PROPS.map((p) => {
+      const L2 = P[p.k], q = L2.find((x) => Math.abs(x.t - t) < 0.03);
+      return { k: p.k, v: r3(valorP(L2, t, p.def)), c: q ? q.c : "linear" };
+    }), de: o.nombre };
+    estado(`📋 Copiada la pose de «${o.nombre}» a los ${seg(t)}: ` +
+      ED.copia.claves.map((c) => `${prop(c.k).n.toLowerCase()} ${prop(c.k).ver(c.v)}`).join(" · ") + ". Mueve el cabezal y pulsa Ctrl+V.");
+  }
+}
+
+function pegarClaves() {
+  if (!ED.copia) { estado("No hay fotogramas copiados: elige un ◆ (o deja el cabezal en un momento) y pulsa Ctrl+C.", true); return; }
+  const o = obj(ED.sel);
+  if (!o) return;
+  if (ED.pose) descartarPose();
+  cerrarMenuClave();
+  const e = ED.est[ED.sel];
+  ED.deshacer.push({ tipo: "pistas", id: ED.sel, antes: e.pistas ? JSON.parse(JSON.stringify(e.pistas)) : null });
+  const t = r3(tiempoActual()), P = propias(ED.sel);
+  let primera = null;
+  for (const c of ED.copia.claves) {
+    const L = P[c.k];
+    let q = L.find((x) => Math.abs(x.t - t) < 0.03);
+    if (q) Object.assign(q, { v: c.v, c: c.c });
+    else { q = { t, v: c.v, c: c.c }; L.push(q); }
+    L.sort((a, b) => a.t - b.t);
+    if (!primera) primera = { k: c.k, q };
+  }
+  ED.pista = primera.k;
+  ED.clave = P[primera.k].indexOf(primera.q);
+  ED.foco = "clave";
+  irA(t, true);
+  estado(`📌 Pegado en «${o.nombre}» a los ${seg(t)}: ` + ED.copia.claves.map((c) => `${prop(c.k).n.toLowerCase()} ${prop(c.k).ver(c.v)}`).join(" · ") +
+    ". Ctrl+Z para deshacer.");
+  dibujarProps(); cambiado();
+}
+
 function deshacer() {
   const u = ED.deshacer.pop();
   if (!u) { estado("No hay nada que deshacer."); return; }
   if (u.tipo === "ocultar") { mostrarCapa(u.k); return; }
+  if (u.tipo === "pistas") {
+    if (!ED.est[u.id]) { deshacer(); return; }
+    ED.est[u.id].pistas = u.antes;
+    ED.clave = -1;
+    if (ED.sel !== u.id) seleccionar(u.id); else dibujarProps();
+    estado("↶ Pegado deshecho.");
+    cambiado();
+    return;
+  }
   OBJETOS.splice(Math.min(u.oi, OBJETOS.length), 0, u.o);
   Object.assign(ED.est, { [u.o.id]: u.est }); ED.orig[u.o.id] = u.orig; ED.origP[u.o.id] = u.origP;
   ED.capas.splice(Math.min(u.ci, ED.capas.length), 0, u.c);
@@ -816,7 +876,7 @@ function filaPropiedad(id, p) {
   const L = pista(id, p.k), act = ED.pista === p.k;
   const rombos = L.map((q, i) =>
     `<div class="rombo${act && i === ED.clave ? " act" : ""}${llegaSuave(L, i) || saleSuave(L, i) ? " suave" : ""}" data-p="${p.k}" data-i="${i}" ` +
-    `style="left:${pc(q.t)}%" title="${p.n} ${p.ver(q.v)} a los ${seg(q.t)} · clic = suavizar o borrar · arrastra para moverlo"></div>`).join("");
+    `style="left:${pc(q.t)}%" title="${p.n} ${p.ver(q.v)} a los ${seg(q.t)} · clic = suavizar o borrar · arrastra para moverlo · Ctrl+C copia, Ctrl+V pega en el cabezal"></div>`).join("");
   return `<div class="sub${act ? " act" : ""}" data-p="${p.k}"><div class="eti"><i class="c ${p.cls}"></i><b>${p.n}</b>` +
     `<span class="val" data-p="${p.k}"></span><button type="button" class="mas" data-p="${p.k}" ` +
     `title="Marcar solo ${p.n.toLowerCase()} en el tiempo actual">◆+</button></div>` +
@@ -963,6 +1023,13 @@ function conectar() {
     } else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z") {
       ev.preventDefault();
       deshacer();
+    } else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "c") {
+      if (String(window.getSelection() || "").trim()) return;   // hay texto marcado: se copia el texto, como siempre
+      ev.preventDefault();
+      copiarClaves();
+    } else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "v") {
+      ev.preventDefault();
+      pegarClaves();
     } else if (ev.key === "Escape" && ED.pose) {
       descartarPose();
       estado("Pose descartada.");
